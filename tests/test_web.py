@@ -1,0 +1,93 @@
+import json
+import threading
+import urllib.error
+import urllib.request
+
+import pytest
+
+from nyc_data_agent.agent import Agent
+from nyc_data_agent.models import ScriptedModel
+from nyc_data_agent.web import make_server
+
+
+def call(name: str, **arguments) -> str:
+    return f"<tool_call>\n{json.dumps({'name': name, 'arguments': arguments})}\n</tool_call>"
+
+
+@pytest.fixture
+def serve(db):
+    servers = []
+
+    def start(replies):
+        model = ScriptedModel(replies)
+        server = make_server(Agent(model, db, mode="agent"), "127.0.0.1", 0)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        servers.append(server)
+        return f"http://127.0.0.1:{server.server_address[1]}", model
+
+    yield start
+    for s in servers:
+        s.shutdown()
+        s.server_close()
+
+
+def post(url: str, body: bytes) -> tuple[int, dict]:
+    req = urllib.request.Request(url + "/api/ask", data=body, headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req) as r:
+            return r.status, json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        return e.code, json.loads(e.read())
+
+
+def test_page_loads_with_examples_and_no_outside_scripts(serve):
+    url, _ = serve([])
+    with urllib.request.urlopen(url + "/") as r:
+        html = r.read().decode()
+        assert r.headers["Content-Type"].startswith("text/html")
+        assert "default-src 'none'" in r.headers["Content-Security-Policy"]
+    assert "Ask about New York City" in html and 'class="ex"' in html
+    assert "scripted, agent mode" in html
+    assert "src=" not in html and "https://" not in html
+
+
+def test_ask_returns_answer_sql_and_rows(serve):
+    sql = "SELECT borough, count(*) AS trees FROM street_trees WHERE status = 'Alive' GROUP BY borough ORDER BY borough"
+    url, _ = serve([
+        call("run_sql", sql=sql),
+        call("answer", kind="answer", text="Here are living trees by borough.", sql=sql),
+    ])
+    status, r = post(url, json.dumps({"question": "Living trees by borough?"}).encode())
+    assert status == 200
+    assert r["kind"] == "answer" and r["sql"] == sql and r["sql_error"] is None
+    assert r["columns"] == ["borough", "trees"]
+    assert r["row_count"] == len(r["rows"]) == 5
+    assert all(isinstance(v, str) for row in r["rows"] for v in row)
+    assert [s["tool"] for s in r["steps"]] == ["run_sql"]
+    assert r["model"] == "scripted" and r["mode"] == "agent"
+
+
+def test_decline_has_no_rows(serve):
+    url, _ = serve([call("answer", kind="decline", text="The data has no rents.")])
+    status, r = post(url, json.dumps({"question": "Average rent in Astoria?"}).encode())
+    assert status == 200 and r["kind"] == "decline" and r["rows"] is None and r["sql"] is None
+
+
+@pytest.mark.parametrize("body", [
+    b"not json",
+    b"{}",
+    json.dumps({"question": "   "}).encode(),
+    json.dumps({"question": "x" * 501}).encode(),
+])
+def test_bad_requests_are_refused_without_calling_the_model(serve, body):
+    url, model = serve([])
+    status, r = post(url, body)
+    assert status == 400 and "error" in r
+    assert model.calls == []
+
+
+def test_unknown_paths_are_404(serve):
+    url, _ = serve([])
+    with pytest.raises(urllib.error.HTTPError) as e:
+        urllib.request.urlopen(url + "/nope")
+    assert e.value.code == 404

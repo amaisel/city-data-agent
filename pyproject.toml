@@ -40,5 +40,6 @@ select = ["E", "F", "I", "UP"]
 testpaths = ["tests"]
 
 [tool.ruff.lint.per-file-ignores]
-# Prompt text reads better unwrapped.
+# Prompt text and the inline web page read better unwrapped.
 "src/nyc_data_agent/agent.py" = ["E501"]
+"src/nyc_data_agent/web.py" = ["E501"]

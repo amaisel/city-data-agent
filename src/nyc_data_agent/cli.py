@@ -34,6 +34,12 @@ def main(argv: list[str] | None = None) -> int:
     _model_args(ap)
     ap.add_argument("--verbose", "-v", action="store_true", help="show every tool call")
 
+    wp = sub.add_parser("serve", help="a web page for asking questions")
+    _model_args(wp)
+    wp.add_argument("--host", default="127.0.0.1",
+                    help="address to listen on (default 127.0.0.1; the page has no login)")
+    wp.add_argument("--port", type=int, default=8000)
+
     ep = sub.add_parser("eval", help="run, report or inspect the question set")
     esub = ep.add_subparsers(dest="eval_cmd", required=True)
     rp = esub.add_parser("run", help="run every question through one model and mode")
@@ -59,6 +65,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.cmd == "ask":
         return _ask(args, db)
+    if args.cmd == "serve":
+        return _serve(args, db)
     if args.eval_cmd == "run":
         return _eval_run(args, db)
     return _refs(args, db)
@@ -126,6 +134,24 @@ def _ask(args: argparse.Namespace, db: Database) -> int:
         if not q:
             return 0
         _print_result(agent.ask(q))
+
+
+def _serve(args: argparse.Namespace, db: Database) -> int:
+    from nyc_data_agent.web import make_server
+
+    server = make_server(Agent(_model(args), db, mode=args.mode), args.host, args.port)
+    if args.host not in ("127.0.0.1", "localhost", "::1"):
+        print(f"Listening on {args.host}. The page has no login, so anyone who can reach it can ask questions.",
+              file=sys.stderr)
+    print(f"Open http://{'localhost' if args.host in ('127.0.0.1', '::1') else args.host}:{args.port}/ "
+          "(Ctrl-C to stop)")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+    return 0
 
 
 def _eval_run(args: argparse.Namespace, db: Database) -> int:

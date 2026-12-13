@@ -12,7 +12,7 @@ The answer always comes with the query behind it and the rows it returned.
 
 First version. What works, and what hasn't been tried yet:
 
-- **Works, tested:** the data loader, the read-only query layer, the agent loop in all three modes, both model backends' plumbing, the grader, the eval runner and the report. The tests build a small made-up database through the real load path and drive the agent with scripted models (107 tests, run in CI).
+- **Works, tested:** the data loader, the read-only query layer, the agent loop in all three modes, both model backends' plumbing, the grader, the eval runner, the report and the web page. The tests build a small made-up database through the real load path and drive the agent with scripted models (115 tests, run in CI).
 - **Not yet run on real data:** the loader was written against the live Socrata column lists, but this repo has not downloaded the full datasets yet. Expect a fix or two on the first real load.
 - **Reference answers not yet checked:** the 60 questions have reference SQL that gives the intended answer on the made-up data. Each still needs a person to check it on the real data (`nyc-agent eval refs`).
 - **No model results yet:** nothing has been run through Qwen3.5-4B or GPT-6.1 Terra. The table under [Results](#results) is empty until then.
@@ -80,6 +80,16 @@ uv run nyc-agent ask "Which cuisine has the most restaurants?" --model llm:terra
 
 `--model llm:<name>` calls the [`llm`](https://llm.datasette.io/) CLI once per turn, so any model `llm` knows works. Token counts are read from `llm logs` right after each call, so leave logging on and run one eval at a time. Prices for `sol`, `terra`, `luna` and `oss` are built in; pass `--price-in` and `--price-out` (USD per million tokens) for anything else. Extra flags go through with `--llm-arg`.
 
+### Web page
+
+```bash
+uv run nyc-agent serve --model llm:terra      # or --model mlx on the Mac
+```
+
+Then open http://localhost:8000/. Type a question, or pick one of the examples, and the page shows the answer, the SQL behind it, the rows it returned (first 50) and each tool call the model made. It uses only the Python standard library and loads nothing from other sites. One question runs at a time.
+
+It listens on 127.0.0.1 unless you pass `--host`, and it has no login, so only open it beyond your own machine on a network you trust. Every question costs a model call.
+
 ### Evals
 
 ```bash
@@ -125,7 +135,7 @@ None yet. After runs, paste the output of `nyc-agent eval report` here.
 
 - Run the first real load and check each reference answer.
 - Compare Qwen3.5-4B (local) with GPT-6.1 Terra across the three modes, with cost and latency.
-- A small web demo, later.
+- Put the web page somewhere public once the answers have been checked.
 
 ## Layout
 
@@ -138,6 +148,7 @@ src/nyc_data_agent/
   agent.py      the loop and the three modes
   models.py     mlx, llm CLI and scripted backends
   evals/        grader and runner
+  web.py        the web page (standard library only)
   cli.py        nyc-agent command
 evals/questions.toml
 tests/          made-up data built through the real loader, scripted models
