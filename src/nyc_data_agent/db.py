@@ -4,12 +4,17 @@ The agent's SQL runs on a connection that is read-only, cannot touch files or
 the network (`enable_external_access = false`), and cannot change those
 settings back (`lock_configuration = true`). Only a single SELECT statement is
 accepted, and a query that runs past the timeout is interrupted.
+
+DuckDB's memory and thread use are capped (`Limits`), so a heavy query spills
+to disk instead of growing until a small machine runs out of memory. DuckDB
+otherwise takes up to 80% of RAM.
 """
 
 from __future__ import annotations
 
 import datetime as dt
 import decimal
+import os
 import threading
 import time
 from dataclasses import dataclass, field
@@ -20,6 +25,28 @@ import duckdb
 
 DEFAULT_ROW_LIMIT = 200
 DEFAULT_TIMEOUT_S = 20.0
+
+
+@dataclass(frozen=True)
+class Limits:
+    """How much memory and how many threads DuckDB may use.
+
+    The defaults fit a 4 GB machine with room for Python and the model client.
+    Override them with NYC_AGENT_MEMORY_LIMIT (e.g. "2GB") and NYC_AGENT_THREADS.
+    """
+
+    memory: str = "1GB"
+    threads: int = 2
+
+    @classmethod
+    def from_env(cls) -> Limits:
+        return cls(
+            memory=os.environ.get("NYC_AGENT_MEMORY_LIMIT", cls.memory),
+            threads=int(os.environ.get("NYC_AGENT_THREADS", cls.threads)),
+        )
+
+    def config(self) -> dict[str, Any]:
+        return {"memory_limit": self.memory, "threads": self.threads}
 
 
 class QueryError(Exception):
@@ -74,6 +101,7 @@ class Database:
         path: str | Path,
         row_limit: int = DEFAULT_ROW_LIMIT,
         timeout_s: float = DEFAULT_TIMEOUT_S,
+        limits: Limits | None = None,
     ) -> None:
         self.path = Path(path)
         if not self.path.exists():
@@ -85,7 +113,7 @@ class Database:
         self.con = duckdb.connect(
             str(self.path),
             read_only=True,
-            config={"enable_external_access": False},
+            config={"enable_external_access": False, **(limits or Limits.from_env()).config()},
         )
         self.con.execute("SET lock_configuration = true")
 

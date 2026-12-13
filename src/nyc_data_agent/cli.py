@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 from nyc_data_agent.agent import MODES, Agent, Result, Step
-from nyc_data_agent.db import Database, QueryError
+from nyc_data_agent.db import Database, Limits, QueryError
 from nyc_data_agent.models import DEFAULT_MLX_MODEL, load_model
 
 DEFAULT_DATA = Path("data")
@@ -19,6 +19,12 @@ DEFAULT_RESULTS = Path("results")
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="nyc-agent", description=__doc__)
     p.add_argument("--data", type=Path, default=DEFAULT_DATA, help="data folder (default: data)")
+    env = Limits.from_env()
+    p.add_argument("--memory-limit", default=env.memory,
+                   help=f"most memory DuckDB may use before spilling to disk (default {env.memory}, "
+                        "or NYC_AGENT_MEMORY_LIMIT)")
+    p.add_argument("--threads", type=int, default=env.threads,
+                   help=f"DuckDB threads (default {env.threads}, or NYC_AGENT_THREADS)")
     sub = p.add_subparsers(dest="cmd", required=True)
 
     lp = sub.add_parser("load", help="download NYC Open Data and build data/nyc.duckdb")
@@ -57,7 +63,7 @@ def main(argv: list[str] | None = None) -> int:
         return _load(args)
     if args.cmd == "eval" and args.eval_cmd == "report":
         return _report(args)
-    db = Database(args.data / "nyc.duckdb")
+    db = Database(args.data / "nyc.duckdb", limits=Limits(args.memory_limit, args.threads))
     if args.cmd == "tables":
         from nyc_data_agent.tools import Tools
 
@@ -91,7 +97,8 @@ def _load(args: argparse.Namespace) -> int:
     from nyc_data_agent.load import load_all
 
     counts = load_all(args.data, since=args.since, refresh=args.refresh,
-                      only=set(args.only) if args.only else None)
+                      only=set(args.only) if args.only else None,
+                      limits=Limits(args.memory_limit, args.threads))
     for name, n in counts.items():
         print(f"{name}: {n:,} rows")
     print(f"Built {args.data / 'nyc.duckdb'}")

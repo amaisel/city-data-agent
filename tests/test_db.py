@@ -1,6 +1,6 @@
 import pytest
 
-from nyc_data_agent.db import Database, QueryError
+from nyc_data_agent.db import Database, Limits, QueryError
 
 
 @pytest.mark.parametrize(
@@ -58,3 +58,18 @@ def test_errors_are_short_and_readable(db):
 def test_missing_database_says_how_to_build_it(tmp_path):
     with pytest.raises(FileNotFoundError, match="nyc-agent load"):
         Database(tmp_path / "nope.duckdb")
+
+
+def test_limits_cap_memory_and_threads(db_path, monkeypatch):
+    with Database(db_path, limits=Limits("300MB", 1)) as d:
+        mem, threads = d.con.execute(
+            "SELECT current_setting('memory_limit'), current_setting('threads')"
+        ).fetchone()
+    assert mem == "286.1 MiB"  # DuckDB reports 300MB in MiB
+    assert int(threads) == 1
+    monkeypatch.setenv("NYC_AGENT_MEMORY_LIMIT", "2GB")
+    monkeypatch.setenv("NYC_AGENT_THREADS", "3")
+    assert Limits.from_env() == Limits("2GB", 3)
+    monkeypatch.delenv("NYC_AGENT_MEMORY_LIMIT")
+    monkeypatch.delenv("NYC_AGENT_THREADS")
+    assert Limits.from_env() == Limits("1GB", 2)

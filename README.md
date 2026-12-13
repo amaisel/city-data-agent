@@ -12,7 +12,7 @@ The answer always comes with the query behind it and the rows it returned.
 
 First version. What works, and what hasn't been tried yet:
 
-- **Works, tested:** the data loader, the read-only query layer, the agent loop in all three modes, both model backends' plumbing, the grader, the eval runner, the report and the web page. The tests build a small made-up database through the real load path and drive the agent with scripted models (115 tests, run in CI).
+- **Works, tested:** the data loader, the read-only query layer, the agent loop in all three modes, both model backends' plumbing, the grader, the eval runner, the report and the web page. The tests build a small made-up database through the real load path and drive the agent with scripted models (116 tests, run in CI).
 - **Not yet run on real data:** the loader was written against the live Socrata column lists, but this repo has not downloaded the full datasets yet. Expect a fix or two on the first real load.
 - **Reference answers not yet checked:** the 60 questions have reference SQL that gives the intended answer on the made-up data. Each still needs a person to check it on the real data (`nyc-agent eval refs`).
 - **No model results yet:** nothing has been run through Qwen3.5-4B or GPT-6.1 Terra. The table under [Results](#results) is empty until then.
@@ -77,6 +77,8 @@ uv sync
 uv run nyc-agent load
 uv run nyc-agent ask "Which cuisine has the most restaurants?" --model llm:terra -v
 ```
+
+DuckDB is capped at 1 GB of memory and 2 threads, and spills to `data/.spill` past that, so the load and the queries fit a 4 GB machine. On a synthetic 2.1 GB, 6.5 million row stand-in for the 311 download, the Parquet step peaked at 1.1 GB and took 13 seconds; with DuckDB's own default it peaked at 5 GB. Change the cap with `--memory-limit 2GB --threads 4` or the `NYC_AGENT_MEMORY_LIMIT` and `NYC_AGENT_THREADS` variables.
 
 `--model llm:<name>` calls the [`llm`](https://llm.datasette.io/) CLI once per turn, so any model `llm` knows works. Token counts are read from `llm logs` right after each call, so leave logging on and run one eval at a time. Prices for `sol`, `terra`, `luna` and `oss` are built in; pass `--price-in` and `--price-out` (USD per million tokens) for anything else. Extra flags go through with `--llm-arg`.
 
