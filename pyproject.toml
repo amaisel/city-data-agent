@@ -1,5 +1,5 @@
 [project]
-name = "nyc-data-agent"
+name = "city-data-agent"
 version = "0.1.0"
 description = "An agent that answers plain-English questions about NYC open data with SQL, graded on its own question set"
 readme = "README.md"

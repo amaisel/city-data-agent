@@ -25,7 +25,7 @@ import duckdb
 from nyc_data_agent.datasets import NYC_API, TABLES, Source, Table, default_since
 
 PAGE_SIZE = 500_000
-USER_AGENT = "nyc-data-agent/0.1"
+USER_AGENT = "city-data-agent/0.1"
 
 
 def soql_url(source: Source, since: dt.date, offset: int, limit: int = PAGE_SIZE) -> str:
