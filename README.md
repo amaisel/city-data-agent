@@ -1,0 +1,147 @@
+# nyc-data-agent
+
+Ask a question about New York City in plain English and get an answer backed by a SQL query you can read. The agent works over five NYC Open Data datasets loaded into DuckDB, and it comes with its own graded question set, so different models and agent designs can be compared on the same questions.
+
+```
+$ uv run nyc-agent ask "Which borough had the most 311 noise complaints in 2025?"
+```
+
+The answer always comes with the query behind it and the rows it returned.
+
+## Status
+
+First version. What works, and what hasn't been tried yet:
+
+- **Works, tested:** the data loader, the read-only query layer, the agent loop in all three modes, both model backends' plumbing, the grader, the eval runner and the report. The tests build a small made-up database through the real load path and drive the agent with scripted models (74 tests, run in CI).
+- **Not yet run on real data:** the loader was written against the live Socrata column lists, but this repo has not downloaded the full datasets yet. Expect a fix or two on the first real load.
+- **Reference answers not yet checked:** the 20 starter questions have reference SQL that gives the intended answer on the made-up data. Each still needs a person to check it on the real data (`nyc-agent eval refs`).
+- **No model results yet:** nothing has been run through Qwen3.5-4B or GPT-6.1 Terra. The table under [Results](#results) is empty until then.
+
+## The data
+
+| Table | Source | Rows loaded |
+|---|---|---|
+| `service_requests` | [311 Service Requests](https://data.cityofnewyork.us/d/erm2-nwe9) | from the start date on (default: January 1 two years back) |
+| `restaurant_inspections` | [DOHMH Restaurant Inspection Results](https://data.cityofnewyork.us/d/43nn-pn8j) | all (the dataset keeps about three years) |
+| `nypd_complaints` | [NYPD Complaints, current year](https://data.cityofnewyork.us/d/5uac-w243) and [historic](https://data.cityofnewyork.us/d/qgea-i56i) | reported on or after the start date |
+| `street_trees` | [2015 Street Tree Census](https://data.cityofnewyork.us/d/uvpi-gqnh) | all |
+| `zip_areas` | [Modified ZIP Code Tabulation Areas](https://data.cityofnewyork.us/d/pri4-ifjk) | all, with population estimates |
+| `zip_lookup` | built from `zip_areas` | maps every ZIP code to its ZIP area |
+
+Each table keeps a dozen or so useful columns, typed and cleaned (five-digit ZIP codes, real dates, missing coordinates as NULL, duplicates dropped). Every column carries a plain-English comment, which is what the agent reads when it describes a table.
+
+The data comes from [NYC Open Data](https://opendata.cityofnewyork.us/) under its [terms of use](https://www.nyc.gov/home/terms-of-use.page). Nothing is committed to this repo: `nyc-agent load` downloads it to `data/`. With the default start date the 311 table is the big one, around 3 million rows a year, so the first load takes a while and a couple of GB of disk. A free [Socrata app token](https://data.cityofnewyork.us/profile/edit/developer_settings) in `SOCRATA_APP_TOKEN` avoids rate limits.
+
+The ZIP code handling comes from [mappiness](https://github.com/amaisel/mappiness), which uses the same datasets: ZIP areas merge small ZIP codes, and some newer ZIP codes (11249 in Williamsburg) appear only in an area's label, so joins go through `zip_lookup`.
+
+## How the agent works
+
+The model gets four tools:
+
+- `list_tables`: tables, what each holds, row counts
+- `describe_table`: columns, types, meanings, date ranges and common values
+- `run_sql`: one read-only SELECT, first 20 rows shown
+- `answer`: finish with `answer` (text and the final SQL), `clarify` (ask what the user means) or `decline` (explain why the data can't answer)
+
+Tool calls are a plain-text block (`<tool_call>{"name": ..., "arguments": ...}</tool_call>`), so a local model and an API model see exactly the same prompt. The whole loop is one short file with no agent framework, in the style of [Elms](https://github.com/amaisel/elmsley).
+
+Three modes, chosen with `--mode`:
+
+| Mode | What happens |
+|---|---|
+| `single` | One model call. The prompt holds the whole schema; the model writes its final query without seeing any results. |
+| `agent` | The model explores with the tools, checks its query, then answers. (default) |
+| `retry` | Like `agent`, but if the final query fails or returns no rows, the harness says so and the model gets up to two more tries. |
+
+**Safety.** The agent's SQL runs on a read-only DuckDB connection with file and network access switched off and the settings locked, so a query can't write, read local files or fetch URLs. Only a single SELECT (or WITH) statement is accepted. Results are capped at 200 rows and a query is stopped after 20 seconds.
+
+## Running it
+
+Needs [uv](https://docs.astral.sh/uv/) and Python 3.11 or newer.
+
+### On the Mac (local model)
+
+```bash
+uv sync --extra mlx          # mlx-lm, Apple Silicon only
+uv run nyc-agent load        # download and build data/nyc.duckdb
+uv run nyc-agent ask "How many living street trees are there in Queens?" -v
+uv run nyc-agent ask         # interactive
+```
+
+The default model is `mlx:mlx-community/Qwen3.5-4B-4bit` with thinking off, the same default as Elms. Any mlx-lm model works: `--model mlx:<hugging-face-id>`.
+
+### On agent-vm (GPT models through `llm`)
+
+```bash
+uv sync
+uv run nyc-agent load
+uv run nyc-agent ask "Which cuisine has the most restaurants?" --model llm:terra -v
+```
+
+`--model llm:<name>` calls the [`llm`](https://llm.datasette.io/) CLI once per turn, so any model `llm` knows works. Token counts are read from `llm logs` right after each call, so leave logging on and run one eval at a time. Prices for `sol`, `terra`, `luna` and `oss` are built in; pass `--price-in` and `--price-out` (USD per million tokens) for anything else. Extra flags go through with `--llm-arg`.
+
+### Evals
+
+```bash
+uv run nyc-agent eval refs                                   # reference queries and their answers on your data
+uv run nyc-agent eval run --model mlx --mode agent           # all questions, one model and mode
+uv run nyc-agent eval run --model llm:terra --mode single --only q01 q02
+uv run nyc-agent eval report                                 # markdown table of every run in results/
+```
+
+Each run writes `results/<time>-<model>-<mode>.jsonl`: per question, pass or miss, the miss label, the final SQL, steps, retries, seconds, tokens and cost.
+
+A rough guide to cost with Terra ($1 in / $5 out per million tokens): `single` sends the schema once per question, `agent` and `retry` send a growing conversation over several turns. Expect well under a dollar per mode for 20 questions; check `llm logs` after the first few.
+
+### Tests
+
+```bash
+uv sync --extra dev
+uv run pytest
+uv run ruff check src tests
+```
+
+## The questions and the grader
+
+`evals/questions.toml` holds 20 starter questions in three levels:
+
+- **Level 1 (8):** one table, such as "How many felony complaints were reported to the NYPD in 2025?"
+- **Level 2 (7):** joins and location, such as rodent complaints per 1,000 residents by ZIP area, or living trees within 500 m of Times Square
+- **Level 3 (5):** vague or unanswerable, such as "What's the best neighborhood in NYC?" or "What is the average rent in Astoria?", where the right move is to ask or decline
+
+Answerable questions are graded by running both the agent's final query and the reference query and comparing rows: same row count; every reference column matched by some agent column (extra columns and different names are fine); numbers within a tolerance; text compared trimmed and case-folded; order checked only for top-N questions. Questions at level 3 pass when the agent asks or declines.
+
+Every miss gets one label: `no_answer`, `no_sql`, `sql_error`, `wrong_row_count`, `wrong_values`, `wrong_order`, `answered_unanswerable`, `refused_answerable`, or `reference_error` (the reference query itself broke).
+
+Reference answers are computed on your own database at grading time, so they follow the data you loaded. The 2025 questions assume the default start date.
+
+## Results
+
+None yet. After runs, paste the output of `nyc-agent eval report` here.
+
+## Next
+
+- Run the first real load and check each reference answer.
+- Grow the set to 60 to 80 questions across the three levels.
+- Compare Qwen3.5-4B (local) with GPT-6.1 Terra across the three modes, with cost and latency.
+- A small web demo, later.
+
+## Layout
+
+```
+src/nyc_data_agent/
+  datasets.py   tables: sources, cleaning SQL, column comments
+  load.py       Socrata -> CSV -> Parquet -> DuckDB
+  db.py         read-only connection, row limit, timeout
+  tools.py      the four tools and the tool-call format
+  agent.py      the loop and the three modes
+  models.py     mlx, llm CLI and scripted backends
+  evals/        grader and runner
+  cli.py        nyc-agent command
+evals/questions.toml
+tests/          made-up data built through the real loader, scripted models
+```
+
+## License
+
+MIT

@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+dist/
+build/
+
+# Downloaded and built data stays local.
+data/
+
+# Eval runs stay local unless you copy a summary into the README.
+results/

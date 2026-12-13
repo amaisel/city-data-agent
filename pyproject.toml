@@ -1,0 +1,44 @@
+[project]
+name = "nyc-data-agent"
+version = "0.1.0"
+description = "An agent that answers plain-English questions about NYC open data with SQL, graded on its own question set"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+dependencies = [
+    "duckdb>=1.1",
+]
+
+[project.optional-dependencies]
+# Local inference on Apple Silicon. Not installable on Linux.
+mlx = [
+    "mlx-lm>=0.31",
+]
+dev = [
+    "pytest>=8.0",
+    "ruff>=0.8",
+]
+
+[project.scripts]
+nyc-agent = "nyc_data_agent.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/nyc_data_agent"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff.lint.per-file-ignores]
+# Prompt text reads better unwrapped.
+"src/nyc_data_agent/agent.py" = ["E501"]

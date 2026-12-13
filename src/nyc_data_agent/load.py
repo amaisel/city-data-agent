@@ -1,0 +1,188 @@
+"""Download the NYC Open Data tables and build the DuckDB database.
+
+Three stages, each one rerunnable on its own:
+
+1. download: Socrata API -> data/raw/<table>/<dataset>-<page>.csv (all text)
+2. parquet:  raw CSV -> data/parquet/<table>.parquet, typed by the table's transform
+3. database: Parquet -> data/nyc.duckdb, with table and column comments
+
+Downloads are cached; pass refresh=True to fetch again. Set SOCRATA_APP_TOKEN
+for higher rate limits (free at https://data.cityofnewyork.us/profile/edit/developer_settings).
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import os
+import sys
+import time
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+import duckdb
+
+from nyc_data_agent.datasets import NYC_API, TABLES, Source, Table, default_since
+
+PAGE_SIZE = 500_000
+USER_AGENT = "nyc-data-agent/0.1"
+
+
+def soql_url(source: Source, since: dt.date, offset: int, limit: int = PAGE_SIZE) -> str:
+    params = {
+        "$select": ", ".join(source.select),
+        "$order": ":id",
+        "$limit": str(limit),
+        "$offset": str(offset),
+    }
+    if source.where:
+        params["$where"] = source.where.format(since=since.isoformat())
+    return f"{NYC_API}/{source.dataset_id}.csv?{urllib.parse.urlencode(params)}"
+
+
+def _get(url: str, dest: Path) -> int:
+    """Download url to dest with retries; return the number of data rows."""
+    headers = {"User-Agent": USER_AGENT}
+    if os.environ.get("SOCRATA_APP_TOKEN"):
+        headers["X-App-Token"] = os.environ["SOCRATA_APP_TOKEN"]
+    for attempt in range(4):
+        try:
+            req = urllib.request.Request(url, headers=headers)
+            with urllib.request.urlopen(req, timeout=900) as r:
+                body = r.read()
+            break
+        except Exception as e:  # network hiccups and Socrata timeouts
+            if attempt == 3:
+                raise
+            print(f"    retrying after {e}", file=sys.stderr)
+            time.sleep(2 ** (attempt + 1))
+    tmp = dest.with_suffix(".part")
+    tmp.write_bytes(body)
+    tmp.rename(dest)
+    return _count_rows(dest)
+
+
+def download(table: Table, data_dir: Path, since: dt.date, refresh: bool = False) -> Path:
+    """Fetch every page of every source of `table`; return the raw folder."""
+    raw = data_dir / "raw" / table.name
+    raw.mkdir(parents=True, exist_ok=True)
+    # Cached pages from a different date window would mix two loads.
+    marker = raw / "_since.txt"
+    if marker.exists() and marker.read_text().strip() != since.isoformat():
+        refresh = True
+        for old in raw.glob("*.csv"):
+            old.unlink()
+    marker.write_text(since.isoformat())
+    for source in table.sources:
+        page = 0
+        while True:
+            dest = raw / f"{source.dataset_id}-{page:04d}.csv"
+            if dest.exists() and not refresh:
+                rows = _count_rows(dest)
+            else:
+                print(f"  {table.name}: {source.dataset_id} page {page}", file=sys.stderr)
+                rows = _get(soql_url(source, since, page * PAGE_SIZE), dest)
+            if rows < PAGE_SIZE:
+                break
+            page += 1
+    return raw
+
+
+def _count_rows(path: Path) -> int:
+    """Rows, not lines: quoted fields can hold newlines."""
+    con = duckdb.connect()
+    try:
+        return con.execute(
+            "SELECT count(*) FROM read_csv(?, all_varchar = true, header = true)", [str(path)]
+        ).fetchone()[0]
+    finally:
+        con.close()
+
+
+def to_parquet(table: Table, raw_dir: Path, out: Path) -> int:
+    """Type and clean the raw CSVs of one table into a Parquet file; return its row count."""
+    out.parent.mkdir(parents=True, exist_ok=True)
+    con = duckdb.connect()
+    try:
+        files = sorted(str(p) for p in raw_dir.glob("*.csv"))
+        if not files:
+            raise FileNotFoundError(f"no raw CSV files for {table.name} in {raw_dir}")
+        file_list = "[" + ", ".join(f"'{_sql_path(Path(f))}'" for f in files) + "]"
+        con.execute(
+            f"CREATE VIEW raw AS SELECT * FROM read_csv({file_list}, all_varchar = true, "
+            "header = true, union_by_name = true)"
+        )
+        con.execute(f"COPY ({table.transform}) TO '{_sql_path(out)}' (FORMAT parquet)")
+        return con.execute(f"SELECT count(*) FROM '{_sql_path(out)}'").fetchone()[0]
+    finally:
+        con.close()
+
+
+def _sql_path(p: Path) -> str:
+    return str(p).replace("'", "''")
+
+
+def build_database(data_dir: Path, db_path: Path, since: dt.date) -> dict[str, int]:
+    """Create the DuckDB file from the Parquet files; return row counts by table."""
+    tmp = db_path.with_suffix(".building")
+    if tmp.exists():
+        tmp.unlink()
+    con = duckdb.connect(str(tmp))
+    counts: dict[str, int] = {}
+    try:
+        con.execute(
+            "CREATE TABLE _meta (table_name VARCHAR, description VARCHAR, source VARCHAR, "
+            "row_filter VARCHAR, loaded_at TIMESTAMP, row_count BIGINT)"
+        )
+        for t in TABLES:
+            if t.derived:
+                con.execute(f"CREATE TABLE {t.name} AS {t.transform}")
+            else:
+                parquet = data_dir / "parquet" / f"{t.name}.parquet"
+                con.execute(f"CREATE TABLE {t.name} AS SELECT * FROM '{_sql_path(parquet)}'")
+            _comment(con, t)
+            n = con.execute(f"SELECT count(*) FROM {t.name}").fetchone()[0]
+            counts[t.name] = n
+            sources = ", ".join(s.page_url for s in t.sources) or "built from other tables"
+            filters = "; ".join(
+                dict.fromkeys(s.where.format(since=since.isoformat()) for s in t.sources if s.where)
+            )
+            con.execute(
+                "INSERT INTO _meta VALUES (?, ?, ?, ?, now()::TIMESTAMP, ?)",
+                [t.name, t.description, sources, filters or None, n],
+            )
+        con.close()
+        tmp.rename(db_path)
+    finally:
+        try:
+            con.close()
+        except duckdb.Error:
+            pass
+    return counts
+
+
+def _comment(con: duckdb.DuckDBPyConnection, t: Table) -> None:
+    con.execute(f"COMMENT ON TABLE {t.name} IS {_literal(t.description)}")
+    for col, text in t.columns.items():
+        con.execute(f"COMMENT ON COLUMN {t.name}.{col} IS {_literal(text)}")
+
+
+def _literal(s: str) -> str:
+    return "'" + s.replace("'", "''") + "'"
+
+
+def load_all(
+    data_dir: Path,
+    since: dt.date | None = None,
+    refresh: bool = False,
+    only: set[str] | None = None,
+) -> dict[str, int]:
+    """Run all three stages. `only` limits downloading and Parquet rebuilds to those tables."""
+    since = since or default_since()
+    for t in TABLES:
+        if t.derived or (only and t.name not in only):
+            continue
+        raw = download(t, data_dir, since, refresh=refresh)
+        n = to_parquet(t, raw, data_dir / "parquet" / f"{t.name}.parquet")
+        print(f"  {t.name}: {n:,} rows", file=sys.stderr)
+    return build_database(data_dir, data_dir / "nyc.duckdb", since)

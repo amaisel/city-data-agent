@@ -1,0 +1,191 @@
+"""Grade an agent's answer by comparing its query results with the reference query's.
+
+An answer passes when the agent's rows hold the reference rows:
+
+- same number of rows;
+- every reference column matches some agent column (extra agent columns are fine,
+  column names and order don't matter);
+- values match after normalizing: numbers within tolerance, dates as ISO strings,
+  text trimmed and case-folded;
+- row order matters only when the question sets `ordered = true`.
+
+Questions whose right move is to ask or decline (`expect = "clarify"` or
+`"decline"`) pass when the agent asks or declines; either one counts.
+
+Each miss gets one label, so a report can say why answers fail.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import decimal
+import itertools
+import math
+from collections import Counter
+from dataclasses import dataclass
+from typing import Any
+
+from nyc_data_agent.agent import Result
+from nyc_data_agent.db import Database, QueryError, QueryResult
+
+MISS_LABELS = {
+    "no_answer": "never called answer (format trouble or ran out of steps)",
+    "no_sql": "answered without a query",
+    "sql_error": "final query failed or timed out",
+    "wrong_row_count": "query ran but returned a different number of rows",
+    "wrong_values": "right number of rows, different values",
+    "wrong_order": "right rows in the wrong order",
+    "answered_unanswerable": "answered a question it should have asked about or declined",
+    "refused_answerable": "asked or declined on a question the data can answer",
+    "reference_error": "the reference query itself failed (fix the question)",
+}
+
+# Grading compares up to this many rows; reference answers are kept small.
+GRADE_ROW_LIMIT = 10_000
+
+
+@dataclass
+class Question:
+    id: str
+    level: int
+    question: str
+    expect: str  # "answer", "clarify" or "decline"
+    sql: str | None = None
+    ordered: bool = False
+    rel_tol: float = 1e-4
+    note: str = ""
+
+    @property
+    def answerable(self) -> bool:
+        return self.expect == "answer"
+
+
+@dataclass
+class Grade:
+    passed: bool
+    miss: str | None = None
+    detail: str = ""
+
+
+def grade(question: Question, result: Result, db: Database) -> Grade:
+    if not question.answerable:
+        if result.kind in ("clarify", "decline"):
+            return Grade(True)
+        if result.kind == "none":
+            return Grade(False, "no_answer", result.stopped or "")
+        return Grade(False, "answered_unanswerable")
+
+    if result.kind == "none":
+        return Grade(False, "no_answer", result.stopped or "")
+    if result.kind in ("clarify", "decline"):
+        return Grade(False, "refused_answerable", result.text[:200])
+    if not result.sql:
+        return Grade(False, "no_sql")
+
+    try:
+        ref = db.query(question.sql or "", row_limit=GRADE_ROW_LIMIT)
+    except QueryError as e:
+        return Grade(False, "reference_error", str(e))
+    try:
+        got = db.query(result.sql, row_limit=GRADE_ROW_LIMIT)
+    except QueryError as e:
+        return Grade(False, "sql_error", str(e))
+    return compare(ref, got, ordered=question.ordered, rel_tol=question.rel_tol)
+
+
+def compare(ref: QueryResult, got: QueryResult, ordered: bool, rel_tol: float) -> Grade:
+    if len(ref.rows) != len(got.rows):
+        return Grade(False, "wrong_row_count", f"expected {len(ref.rows)} rows, got {len(got.rows)}")
+    if not ref.rows:
+        return Grade(True)
+    k, j = len(ref.columns), len(got.columns)
+    if j < k:
+        return Grade(False, "wrong_values", f"expected {k} columns, got {j}")
+
+    ref_cols = [[_norm(r[i]) for r in ref.rows] for i in range(k)]
+    got_cols = [[_norm(r[i]) for r in got.rows] for i in range(j)]
+
+    # Candidate agent columns for each reference column: same values as a multiset.
+    candidates = []
+    for rc in ref_cols:
+        cands = [gi for gi, gc in enumerate(got_cols) if _same_multiset(rc, gc, rel_tol)]
+        if not cands:
+            return Grade(False, "wrong_values", "a reference column has no matching column")
+        candidates.append(cands)
+
+    unordered_match = False
+    for mapping in _assignments(candidates):
+        ref_rows = list(zip(*ref_cols))
+        got_rows = [tuple(got_cols[gi][r] for gi in mapping) for r in range(len(got.rows))]
+        if _rows_equal(ref_rows, got_rows, rel_tol, ordered=True):
+            return Grade(True)
+        if _rows_equal(ref_rows, got_rows, rel_tol, ordered=False):
+            unordered_match = True
+            if not ordered:
+                return Grade(True)
+    if unordered_match:
+        return Grade(False, "wrong_order")
+    return Grade(False, "wrong_values", "values match column by column but not row by row")
+
+
+def _assignments(candidates: list[list[int]]):
+    """Injective choices of one agent column per reference column."""
+    for combo in itertools.product(*candidates):
+        if len(set(combo)) == len(combo):
+            yield combo
+
+
+def _norm(v: Any) -> Any:
+    if v is None:
+        return None
+    if isinstance(v, bool):
+        return float(v)
+    if isinstance(v, int | float | decimal.Decimal):
+        f = float(v)
+        return None if math.isnan(f) else f
+    if isinstance(v, dt.datetime):
+        return v.isoformat(sep=" ")
+    if isinstance(v, dt.date):
+        return v.isoformat()
+    return str(v).strip().casefold()
+
+
+def _eq(a: Any, b: Any, rel_tol: float) -> bool:
+    if isinstance(a, float) and isinstance(b, float):
+        return math.isclose(a, b, rel_tol=rel_tol, abs_tol=1e-9)
+    if isinstance(a, float) != isinstance(b, float):
+        # A number against text, e.g. a ZIP code stored as text against an integer.
+        return str(a).removesuffix(".0") == str(b).removesuffix(".0")
+    return a == b
+
+
+def _sort_key(v: Any) -> tuple[int, Any]:
+    if v is None:
+        return (0, 0)
+    if isinstance(v, float):
+        return (1, v)
+    return (2, str(v))
+
+
+def _same_multiset(a: list[Any], b: list[Any], rel_tol: float) -> bool:
+    if len(a) != len(b):
+        return False
+    if all(isinstance(x, float) or x is None for x in a + b):
+        sa, sb = sorted(a, key=_sort_key), sorted(b, key=_sort_key)
+        return all(_eq(x, y, rel_tol) for x, y in zip(sa, sb))
+    return Counter(map(_text, a)) == Counter(map(_text, b))
+
+
+def _text(v: Any) -> str:
+    if isinstance(v, float):
+        return str(v).removesuffix(".0")
+    return "" if v is None else str(v)
+
+
+def _rows_equal(a: list[tuple], b: list[tuple], rel_tol: float, ordered: bool) -> bool:
+    if not ordered:
+        a = sorted(a, key=lambda r: tuple(_sort_key(v) for v in r))
+        b = sorted(b, key=lambda r: tuple(_sort_key(v) for v in r))
+    return all(
+        all(_eq(x, y, rel_tol) for x, y in zip(ra, rb)) for ra, rb in zip(a, b)
+    )

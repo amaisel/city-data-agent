@@ -1,0 +1,53 @@
+from nyc_data_agent.tools import ToolCall, Tools, parse_tool_call, sql_from_text, to_final
+
+
+def test_parses_the_tool_call_block():
+    text = 'Let me look.\n<tool_call>\n{"name": "describe_table", "arguments": {"table": "zip_areas"}}\n</tool_call>'
+    assert parse_tool_call(text) == ToolCall("describe_table", {"table": "zip_areas"})
+
+
+def test_parses_unclosed_blocks_fenced_json_and_bare_json():
+    assert parse_tool_call('<tool_call>{"name": "list_tables", "arguments": {}}').name == "list_tables"
+    fenced = '```json\n{"name": "run_sql", "arguments": {"sql": "SELECT 1"}}\n```'
+    assert parse_tool_call(fenced).arguments == {"sql": "SELECT 1"}
+    assert parse_tool_call('{"name": "list_tables"}').name == "list_tables"
+
+
+def test_arguments_given_as_a_json_string():
+    text = '<tool_call>{"name": "run_sql", "arguments": "{\\"sql\\": \\"SELECT 2\\"}"}</tool_call>'
+    assert parse_tool_call(text).arguments == {"sql": "SELECT 2"}
+
+
+def test_no_tool_call():
+    assert parse_tool_call("The answer is 42.") is None
+    assert sql_from_text("Here:\n```sql\nSELECT 1\n```") == "SELECT 1"
+
+
+def test_final_answer_defaults():
+    final = to_final(ToolCall("answer", {"kind": "Decline", "text": "No rent data."}))
+    assert (final.kind, final.sql) == ("decline", None)
+    final = to_final(ToolCall("answer", {"kind": "maybe", "text": "x", "sql": " SELECT 1 "}))
+    assert (final.kind, final.sql) == ("answer", "SELECT 1")
+
+
+def test_list_and_describe(db):
+    tools = Tools(db)
+    listing = tools.run(ToolCall("list_tables", {}))
+    assert "service_requests (" in listing and "rows)" in listing
+    desc = tools.run(ToolCall("describe_table", {"table": "service_requests"}))
+    assert "created_date TIMESTAMP" in desc
+    assert "Range 2024-12-31" in desc
+    assert "'HEAT/HOT WATER'" in desc
+    assert "Rows loaded: created_date >= '2024-01-01'" in desc
+    # Ids get no "common values".
+    camis_line = next(
+        ln for ln in tools.describe_table("restaurant_inspections").splitlines() if ln.startswith("- camis")
+    )
+    assert "Common values" not in camis_line
+
+
+def test_tool_errors_go_back_to_the_model(db):
+    tools = Tools(db)
+    assert tools.run(ToolCall("describe_table", {"table": "rent"})).startswith("Error: No table")
+    assert tools.run(ToolCall("run_sql", {"sql": "DELETE FROM zip_areas"})).startswith("Error:")
+    assert tools.run(ToolCall("drop_everything", {})).startswith("Error: unknown tool")
