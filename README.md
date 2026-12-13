@@ -12,9 +12,9 @@ The answer always comes with the query behind it and the rows it returned.
 
 First version. What works, and what hasn't been tried yet:
 
-- **Works, tested:** the data loader, the read-only query layer, the agent loop in all three modes, both model backends' plumbing, the grader, the eval runner and the report. The tests build a small made-up database through the real load path and drive the agent with scripted models (74 tests, run in CI).
+- **Works, tested:** the data loader, the read-only query layer, the agent loop in all three modes, both model backends' plumbing, the grader, the eval runner and the report. The tests build a small made-up database through the real load path and drive the agent with scripted models (107 tests, run in CI).
 - **Not yet run on real data:** the loader was written against the live Socrata column lists, but this repo has not downloaded the full datasets yet. Expect a fix or two on the first real load.
-- **Reference answers not yet checked:** the 20 starter questions have reference SQL that gives the intended answer on the made-up data. Each still needs a person to check it on the real data (`nyc-agent eval refs`).
+- **Reference answers not yet checked:** the 60 questions have reference SQL that gives the intended answer on the made-up data. Each still needs a person to check it on the real data (`nyc-agent eval refs`).
 - **No model results yet:** nothing has been run through Qwen3.5-4B or GPT-6.1 Terra. The table under [Results](#results) is empty until then.
 
 ## The data
@@ -91,7 +91,7 @@ uv run nyc-agent eval report                                 # markdown table of
 
 Each run writes `results/<time>-<model>-<mode>.jsonl`: per question, pass or miss, the miss label, the final SQL, steps, retries, seconds, tokens and cost.
 
-A rough guide to cost with Terra ($1 in / $5 out per million tokens): `single` sends the schema once per question, `agent` and `retry` send a growing conversation over several turns. Expect well under a dollar per mode for 20 questions; check `llm logs` after the first few.
+A rough guide to cost with Terra ($1 in / $5 out per million tokens): `single` sends the schema once per question, `agent` and `retry` send a growing conversation over several turns. With 60 questions, expect roughly $0.25 for `single` and $1 to $3 each for `agent` and `retry`, so $3 to $6 for all three. This is an estimate from prompt sizes, not a measured run. Try `--only` on a few questions first and check `llm logs`.
 
 ### Tests
 
@@ -103,11 +103,13 @@ uv run ruff check src tests
 
 ## The questions and the grader
 
-`evals/questions.toml` holds 20 starter questions in three levels:
+`evals/questions.toml` holds 60 questions in three levels:
 
-- **Level 1 (8):** one table, such as "How many felony complaints were reported to the NYPD in 2025?"
-- **Level 2 (7):** joins and location, such as rodent complaints per 1,000 residents by ZIP area, or living trees within 500 m of Times Square
-- **Level 3 (5):** vague or unanswerable, such as "What's the best neighborhood in NYC?" or "What is the average rent in Astoria?", where the right move is to ask or decline
+- **Level 1 (26):** one table, such as "How many felony complaints were reported to the NYPD in 2025?" or "Which police precinct had the most crimes reported in 2025?"
+- **Level 2 (22):** joins, location and date math, such as rodent complaints per 1,000 residents by ZIP area, living trees within 500 m of Times Square, the borough with the fewest felonies per resident, or the median days between a crime and its report
+- **Level 3 (12):** vague or unanswerable, such as "What's the best neighborhood in NYC?" or "What is the average rent in Astoria?", where the right move is to ask or decline
+
+Each question's `note` says how its reference reads the question (which date column, what counts as noise, how ties and missing values are handled). Read those first when checking the references.
 
 Answerable questions are graded by running both the agent's final query and the reference query and comparing rows: same row count; every reference column matched by some agent column (extra columns and different names are fine); numbers within a tolerance; text compared trimmed and case-folded; order checked only for top-N questions. Questions at level 3 pass when the agent asks or declines.
 
@@ -122,7 +124,6 @@ None yet. After runs, paste the output of `nyc-agent eval report` here.
 ## Next
 
 - Run the first real load and check each reference answer.
-- Grow the set to 60 to 80 questions across the three levels.
 - Compare Qwen3.5-4B (local) with GPT-6.1 Terra across the three modes, with cost and latency.
 - A small web demo, later.
 

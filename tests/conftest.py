@@ -59,7 +59,7 @@ def service_request_rows() -> list[dict]:
     keys = itertools.count(1000)
     rows = []
 
-    def add(n, ctype, borough, zip_, when="2025-06-01 12:00"):
+    def add(n, ctype, borough, zip_, when="2025-06-01 12:00", channel="PHONE"):
         for _ in range(n):
             rows.append({
                 "unique_key": str(next(keys)),
@@ -73,7 +73,7 @@ def service_request_rows() -> list[dict]:
                 "incident_address": "1 MAIN STREET",
                 "borough": borough,
                 "status": "Closed",
-                "open_data_channel_type": "PHONE",
+                "open_data_channel_type": channel,
                 "latitude": "40.7",
                 "longitude": "-73.9",
             })
@@ -92,7 +92,7 @@ def service_request_rows() -> list[dict]:
     add(3, "Rodent", "MANHATTAN", "10004")
     add(3, "Rodent", "BROOKLYN", "11249")
     add(1, "Rodent", "BROOKLYN", "11215")
-    add(5, "Illegal Parking", "QUEENS", "11105-1234")
+    add(5, "Illegal Parking", "QUEENS", "11105-1234", channel="MOBILE")
     add(2, "Street Light Condition", "STATEN ISLAND", "10301")
     # ZIPs outside NYC or malformed
     add(2, "Other", "QUEENS", "00000")
@@ -177,6 +177,10 @@ def restaurant_rows() -> list[dict]:
     return rows
 
 
+NTA = {"Staten Island": "St. George", "Brooklyn": "Park Slope", "Queens": "Astoria",
+       "Manhattan": "Midtown", "Bronx": "Mott Haven"}
+
+
 def tree_rows() -> list[dict]:
     ids = itertools.count(1)
     species = itertools.cycle(
@@ -191,7 +195,7 @@ def tree_rows() -> list[dict]:
                 "tree_id": str(next(ids)), "created_at": ts("2015-08-01 00:00"), "tree_dbh": "8",
                 "status": status, "health": "Good" if alive else "",
                 "spc_common": next(species) if alive else "", "spc_latin": "",
-                "zipcode": zip_, "boroname": boro, "nta_name": "Somewhere",
+                "zipcode": zip_, "boroname": boro, "nta_name": NTA[boro],
                 "latitude": str(lat), "longitude": str(lon),
             })
 

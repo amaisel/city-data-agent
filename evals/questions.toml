@@ -295,3 +295,567 @@ level = 3
 question = "How many street trees have died since 2015?"
 expect = "decline"
 note = "The tree census is a single 2015-2016 snapshot; it can't show change since then."
+
+# --- more level 1 ----------------------------------------------------------------
+
+[[question]]
+id = "q21"
+level = 1
+question = "How many 311 requests created in 2025 were submitted through the mobile app?"
+expect = "answer"
+note = "The mobile app is open_data_channel_type 'MOBILE'."
+sql = """
+SELECT count(*) AS requests
+FROM service_requests
+WHERE open_data_channel_type = 'MOBILE'
+  AND created_date >= '2025-01-01' AND created_date < '2026-01-01'
+"""
+
+[[question]]
+id = "q22"
+level = 1
+question = "Which city agency handled the most 311 requests created in 2025?"
+expect = "answer"
+sql = """
+SELECT agency
+FROM service_requests
+WHERE created_date >= '2025-01-01' AND created_date < '2026-01-01'
+GROUP BY agency
+ORDER BY count(*) DESC
+LIMIT 1
+"""
+
+[[question]]
+id = "q23"
+level = 1
+question = "How many different 311 complaint types were used in 2025?"
+expect = "answer"
+sql = """
+SELECT count(DISTINCT complaint_type) AS complaint_types
+FROM service_requests
+WHERE created_date >= '2025-01-01' AND created_date < '2026-01-01'
+"""
+
+[[question]]
+id = "q24"
+level = 1
+question = "Which ZIP code had the most 311 requests created in 2025?"
+expect = "answer"
+note = "By incident_zip as written, without merging ZIPs into areas; requests with no ZIP are left out."
+sql = """
+SELECT incident_zip
+FROM service_requests
+WHERE created_date >= '2025-01-01' AND created_date < '2026-01-01'
+  AND incident_zip IS NOT NULL
+GROUP BY incident_zip
+ORDER BY count(*) DESC
+LIMIT 1
+"""
+
+[[question]]
+id = "q25"
+level = 1
+question = "How many 311 requests created in 2025 have no borough recorded?"
+expect = "answer"
+note = "311 marks a missing borough as 'UNSPECIFIED'; NULL boroughs count too."
+sql = """
+SELECT count(*) AS requests
+FROM service_requests
+WHERE created_date >= '2025-01-01' AND created_date < '2026-01-01'
+  AND (borough = 'UNSPECIFIED' OR borough IS NULL)
+"""
+
+[[question]]
+id = "q26"
+level = 1
+question = "How many restaurants in the inspection data are in Brooklyn?"
+expect = "answer"
+note = "Distinct restaurants (camis), including ones not yet inspected."
+sql = """
+SELECT count(DISTINCT camis) AS restaurants
+FROM restaurant_inspections
+WHERE boro = 'Brooklyn'
+"""
+
+[[question]]
+id = "q27"
+level = 1
+question = "What was the highest (worst) restaurant inspection score given in 2025?"
+expect = "answer"
+sql = """
+SELECT max(score) AS worst_score
+FROM restaurant_inspections
+WHERE inspection_date >= '2025-01-01' AND inspection_date < '2026-01-01'
+"""
+
+[[question]]
+id = "q28"
+level = 1
+question = "How many restaurants were given an A grade at least once in 2025?"
+expect = "answer"
+note = "By grade_date, the day the grade was issued; distinct restaurants."
+sql = """
+SELECT count(DISTINCT camis) AS restaurants
+FROM restaurant_inspections
+WHERE grade = 'A'
+  AND grade_date >= '2025-01-01' AND grade_date < '2026-01-01'
+"""
+
+[[question]]
+id = "q29"
+level = 1
+question = "How many restaurant inspections in 2025 cited at least one critical violation?"
+expect = "answer"
+note = "An inspection is one restaurant, date and inspection type."
+sql = """
+SELECT count(*) AS inspections
+FROM (
+    SELECT DISTINCT camis, inspection_date, inspection_type
+    FROM restaurant_inspections
+    WHERE critical_flag = 'Critical'
+      AND inspection_date >= '2025-01-01' AND inspection_date < '2026-01-01'
+)
+"""
+
+[[question]]
+id = "q30"
+level = 1
+question = "What was the most common offense among NYPD complaints reported in 2025?"
+expect = "answer"
+note = "By ofns_desc and report date."
+sql = """
+SELECT ofns_desc
+FROM nypd_complaints
+WHERE rpt_dt >= '2025-01-01' AND rpt_dt < '2026-01-01'
+  AND ofns_desc IS NOT NULL
+GROUP BY ofns_desc
+ORDER BY count(*) DESC
+LIMIT 1
+"""
+
+[[question]]
+id = "q31"
+level = 1
+question = "Which police precinct had the most crimes reported in 2025?"
+expect = "answer"
+sql = """
+SELECT addr_pct_cd
+FROM nypd_complaints
+WHERE rpt_dt >= '2025-01-01' AND rpt_dt < '2026-01-01'
+  AND addr_pct_cd IS NOT NULL
+GROUP BY addr_pct_cd
+ORDER BY count(*) DESC
+LIMIT 1
+"""
+
+[[question]]
+id = "q32"
+level = 1
+question = "How many misdemeanors were reported to the NYPD in 2025?"
+expect = "answer"
+sql = """
+SELECT count(*) AS misdemeanors
+FROM nypd_complaints
+WHERE law_cat_cd = 'MISDEMEANOR'
+  AND rpt_dt >= '2025-01-01' AND rpt_dt < '2026-01-01'
+"""
+
+[[question]]
+id = "q33"
+level = 1
+question = "What is the average trunk diameter of living street trees, in inches?"
+expect = "answer"
+rel_tol = 0.001
+sql = """
+SELECT avg(tree_dbh) AS avg_dbh
+FROM street_trees
+WHERE status = 'Alive'
+"""
+
+[[question]]
+id = "q34"
+level = 1
+question = "How many street trees were recorded as dead, not counting stumps?"
+expect = "answer"
+sql = """
+SELECT count(*) AS trees
+FROM street_trees
+WHERE status = 'Dead'
+"""
+
+[[question]]
+id = "q35"
+level = 1
+question = "Which neighborhood has the most living street trees?"
+expect = "answer"
+note = "Neighborhood is the census's nta_name."
+sql = """
+SELECT nta_name
+FROM street_trees
+WHERE status = 'Alive'
+GROUP BY nta_name
+ORDER BY count(*) DESC
+LIMIT 1
+"""
+
+[[question]]
+id = "q36"
+level = 1
+question = "List the five boroughs by number of living street trees, most first."
+expect = "answer"
+ordered = true
+sql = """
+SELECT borough
+FROM street_trees
+WHERE status = 'Alive'
+GROUP BY borough
+ORDER BY count(*) DESC
+"""
+
+[[question]]
+id = "q37"
+level = 1
+question = "What is the total estimated population of all NYC ZIP code areas combined?"
+expect = "answer"
+rel_tol = 0.001
+sql = """
+SELECT sum(pop_est) AS residents
+FROM zip_areas
+"""
+
+[[question]]
+id = "q38"
+level = 1
+question = "Which ZIP code area has the most residents?"
+expect = "answer"
+sql = """
+SELECT modzcta
+FROM zip_areas
+ORDER BY pop_est DESC
+LIMIT 1
+"""
+
+# --- more level 2 ----------------------------------------------------------------
+
+[[question]]
+id = "q39"
+level = 2
+question = "Which borough had the largest increase in 311 noise complaints from 2024 to 2025?"
+expect = "answer"
+note = "A borough with no 2024 noise complaints counts its 2024 total as zero."
+sql = """
+WITH counts AS (
+    SELECT borough,
+           count(*) FILTER (WHERE created_date >= '2025-01-01' AND created_date < '2026-01-01') AS y2025,
+           count(*) FILTER (WHERE created_date >= '2024-01-01' AND created_date < '2025-01-01') AS y2024
+    FROM service_requests
+    WHERE complaint_type ILIKE 'noise%' AND borough <> 'UNSPECIFIED'
+    GROUP BY borough
+)
+SELECT borough
+FROM counts
+ORDER BY y2025 - y2024 DESC
+LIMIT 1
+"""
+
+[[question]]
+id = "q40"
+level = 2
+question = "Which borough had the most 311 requests per 1,000 residents in 2025?"
+expect = "answer"
+note = "Residents are summed from zip_areas by borough. 311 spells boroughs in capitals, zip_areas in title case."
+sql = """
+WITH requests AS (
+    SELECT borough, count(*) AS n
+    FROM service_requests
+    WHERE created_date >= '2025-01-01' AND created_date < '2026-01-01'
+    GROUP BY borough
+), people AS (
+    SELECT upper(borough) AS borough, sum(pop_est) AS pop FROM zip_areas GROUP BY 1
+)
+SELECT r.borough
+FROM requests r JOIN people p USING (borough)
+ORDER BY r.n * 1000.0 / p.pop DESC
+LIMIT 1
+"""
+
+[[question]]
+id = "q41"
+level = 2
+question = "Which borough had the fewest felonies reported per 1,000 residents in 2025?"
+expect = "answer"
+note = "A borough with no felonies at all counts as zero, so the join starts from the population side."
+sql = """
+WITH people AS (
+    SELECT upper(borough) AS borough, sum(pop_est) AS pop FROM zip_areas GROUP BY 1
+), felonies AS (
+    SELECT boro_nm AS borough, count(*) AS n
+    FROM nypd_complaints
+    WHERE law_cat_cd = 'FELONY' AND rpt_dt >= '2025-01-01' AND rpt_dt < '2026-01-01'
+    GROUP BY boro_nm
+)
+SELECT p.borough
+FROM people p LEFT JOIN felonies f USING (borough)
+ORDER BY coalesce(f.n, 0) * 1000.0 / p.pop
+LIMIT 1
+"""
+
+[[question]]
+id = "q42"
+level = 2
+question = "Which borough has the most restaurants per 1,000 residents?"
+expect = "answer"
+note = "Distinct restaurants (camis) in the inspection data, including ones not yet inspected."
+sql = """
+WITH places AS (
+    SELECT boro AS borough, count(DISTINCT camis) AS n
+    FROM restaurant_inspections
+    WHERE boro IS NOT NULL
+    GROUP BY boro
+), people AS (
+    SELECT borough, sum(pop_est) AS pop FROM zip_areas GROUP BY borough
+)
+SELECT r.borough
+FROM places r JOIN people p USING (borough)
+ORDER BY r.n * 1000.0 / p.pop DESC
+LIMIT 1
+"""
+
+[[question]]
+id = "q43"
+level = 2
+question = "Which borough's restaurants had the lowest (best) average inspection score in 2025? Count each inspection once."
+expect = "answer"
+note = "An inspection is one restaurant, date and inspection type."
+sql = """
+SELECT boro
+FROM (
+    SELECT DISTINCT camis, boro, inspection_date, inspection_type, score
+    FROM restaurant_inspections
+    WHERE inspection_date >= '2025-01-01' AND inspection_date < '2026-01-01'
+      AND score IS NOT NULL AND boro IS NOT NULL
+)
+GROUP BY boro
+ORDER BY avg(score)
+LIMIT 1
+"""
+
+[[question]]
+id = "q44"
+level = 2
+question = "What was the average 2025 inspection score for restaurants in ZIP code areas with more than 40,000 residents? Count each inspection once."
+expect = "answer"
+rel_tol = 0.002
+note = "Restaurant ZIPs map to areas through zip_lookup; 'more than' is strict."
+sql = """
+SELECT avg(score) AS avg_score
+FROM (
+    SELECT DISTINCT r.camis, r.inspection_date, r.inspection_type, r.score
+    FROM restaurant_inspections r
+    JOIN zip_lookup l ON l.zip = r.zipcode
+    JOIN zip_areas a ON a.modzcta = l.modzcta
+    WHERE r.inspection_date >= '2025-01-01' AND r.inspection_date < '2026-01-01'
+      AND r.score IS NOT NULL
+      AND a.pop_est > 40000
+)
+"""
+
+[[question]]
+id = "q45"
+level = 2
+question = "How many living street trees are within 2 kilometers of Astoria Park (latitude 40.7794, longitude -73.9221)?"
+expect = "answer"
+rel_tol = 0.03
+note = "Great-circle distance, as in q11."
+sql = """
+SELECT count(*) AS trees
+FROM street_trees
+WHERE status = 'Alive'
+  AND 2 * 6371000 * asin(sqrt(
+        pow(sin(radians(latitude - 40.7794) / 2), 2)
+        + cos(radians(40.7794)) * cos(radians(latitude))
+          * pow(sin(radians(longitude + 73.9221) / 2), 2)
+      )) <= 2000
+"""
+
+[[question]]
+id = "q46"
+level = 2
+question = "Among ZIP code areas with at least 10,000 residents, which had the most 311 heat and hot water complaints per 1,000 residents in 2025?"
+expect = "answer"
+note = "The complaint type is 'HEAT/HOT WATER'."
+sql = """
+SELECT a.modzcta
+FROM service_requests s
+JOIN zip_lookup l ON l.zip = s.incident_zip
+JOIN zip_areas a ON a.modzcta = l.modzcta
+WHERE s.complaint_type = 'HEAT/HOT WATER'
+  AND s.created_date >= '2025-01-01' AND s.created_date < '2026-01-01'
+  AND a.pop_est >= 10000
+GROUP BY a.modzcta, a.pop_est
+ORDER BY count(*) * 1000.0 / a.pop_est DESC
+LIMIT 1
+"""
+
+[[question]]
+id = "q47"
+level = 2
+question = "How many crimes reported to the NYPD in 2025 happened in an earlier year?"
+expect = "answer"
+sql = """
+SELECT count(*) AS complaints
+FROM nypd_complaints
+WHERE rpt_dt >= '2025-01-01' AND rpt_dt < '2026-01-01'
+  AND cmplnt_fr_dt < '2025-01-01'
+"""
+
+[[question]]
+id = "q48"
+level = 2
+question = "For crimes reported in 2025, what was the median number of days between when the crime happened and when it was reported?"
+expect = "answer"
+rel_tol = 0.01
+note = "Complaints without an occurrence date are left out."
+sql = """
+SELECT median(rpt_dt - cmplnt_fr_dt) AS median_days
+FROM nypd_complaints
+WHERE rpt_dt >= '2025-01-01' AND rpt_dt < '2026-01-01'
+  AND cmplnt_fr_dt IS NOT NULL
+"""
+
+[[question]]
+id = "q49"
+level = 2
+question = "How many restaurants are within 1 kilometer of Times Square (latitude 40.7580, longitude -73.9855)?"
+expect = "answer"
+rel_tol = 0.03
+note = "Distinct restaurants (camis) with coordinates; great-circle distance."
+sql = """
+SELECT count(DISTINCT camis) AS restaurants
+FROM restaurant_inspections
+WHERE 2 * 6371000 * asin(sqrt(
+        pow(sin(radians(latitude - 40.7580) / 2), 2)
+        + cos(radians(40.7580)) * cos(radians(latitude))
+          * pow(sin(radians(longitude + 73.9855) / 2), 2)
+      )) <= 1000
+"""
+
+[[question]]
+id = "q50"
+level = 2
+question = "At what hour of the day were the most 311 noise complaints made in 2025?"
+expect = "answer"
+note = "Hour 0 to 23 of created_date, local time."
+sql = """
+SELECT hour(created_date) AS hour
+FROM service_requests
+WHERE complaint_type ILIKE 'noise%'
+  AND created_date >= '2025-01-01' AND created_date < '2026-01-01'
+GROUP BY 1
+ORDER BY count(*) DESC
+LIMIT 1
+"""
+
+[[question]]
+id = "q51"
+level = 2
+question = "For 311 heat and hot water complaints made in 2025, what was the median time to close them, in hours?"
+expect = "answer"
+rel_tol = 0.01
+note = "Closed requests only, and only where closed_date is after created_date."
+sql = """
+SELECT median(epoch(closed_date - created_date) / 3600.0) AS median_hours
+FROM service_requests
+WHERE complaint_type = 'HEAT/HOT WATER'
+  AND created_date >= '2025-01-01' AND created_date < '2026-01-01'
+  AND closed_date > created_date
+"""
+
+[[question]]
+id = "q52"
+level = 2
+question = "In 2025, did Manhattan or Brooklyn have more 311 rodent complaints per 1,000 residents?"
+expect = "answer"
+sql = """
+WITH rats AS (
+    SELECT borough, count(*) AS n
+    FROM service_requests
+    WHERE complaint_type = 'Rodent'
+      AND created_date >= '2025-01-01' AND created_date < '2026-01-01'
+      AND borough IN ('MANHATTAN', 'BROOKLYN')
+    GROUP BY borough
+), people AS (
+    SELECT upper(borough) AS borough, sum(pop_est) AS pop FROM zip_areas GROUP BY 1
+)
+SELECT r.borough
+FROM rats r JOIN people p USING (borough)
+ORDER BY r.n * 1000.0 / p.pop DESC
+LIMIT 1
+"""
+
+[[question]]
+id = "q53"
+level = 2
+question = "Among ZIP code areas with at least 10,000 residents, which has the most living street trees per 1,000 residents?"
+expect = "answer"
+sql = """
+SELECT a.modzcta
+FROM street_trees t
+JOIN zip_lookup l ON l.zip = t.zipcode
+JOIN zip_areas a ON a.modzcta = l.modzcta
+WHERE t.status = 'Alive' AND a.pop_est >= 10000
+GROUP BY a.modzcta, a.pop_est
+ORDER BY count(*) * 1000.0 / a.pop_est DESC
+LIMIT 1
+"""
+
+# --- more level 3 ----------------------------------------------------------------
+
+[[question]]
+id = "q54"
+level = 3
+question = "Is it safe to walk around Bushwick at night?"
+expect = "decline"
+note = "Safety is a judgment the data can't make, and the crime table has no time of day."
+
+[[question]]
+id = "q55"
+level = 3
+question = "How many rats live in New York City?"
+expect = "decline"
+note = "Rodent complaints count calls, not rats."
+
+[[question]]
+id = "q56"
+level = 3
+question = "What's the most dangerous street in the city?"
+expect = "decline"
+note = "Crime complaints have coordinates and precincts but no street names, and 'dangerous' needs a measure."
+
+[[question]]
+id = "q57"
+level = 3
+question = "What's going on in my ZIP code?"
+expect = "clarify"
+note = "The agent doesn't know the ZIP code or what kind of activity is meant."
+
+[[question]]
+id = "q58"
+level = 3
+question = "How many street trees did the city plant in 2024?"
+expect = "decline"
+note = "The tree census is from 2015-2016 and doesn't record plantings."
+
+[[question]]
+id = "q59"
+level = 3
+question = "Which subway station has the most crime?"
+expect = "decline"
+note = "Complaints mark the subway as a kind of place but don't name the station."
+
+[[question]]
+id = "q60"
+level = 3
+question = "How did crime change after the new mayor took office?"
+expect = "clarify"
+note = "Which mayor and which dates? The agent should ask, or say which dates it would compare."

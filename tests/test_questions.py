@@ -34,6 +34,39 @@ EXPECTED = {
     "q13": [("11217",), ("11211",), ("11201",)],
     "q14": [("BROOKLYN",)],
     "q15": [(3,)],
+    "q21": [(5,)],
+    "q22": [("HPD",)],
+    "q23": [(7,)],
+    "q24": [("10036",)],
+    "q25": [(1,)],
+    "q26": [(3,)],
+    "q27": [(28,)],
+    "q28": [(5,)],
+    "q29": [(6,)],
+    "q30": [("BURGLARY",)],
+    "q31": [(14,)],
+    "q32": [(6,)],
+    "q33": [(8.0,)],
+    "q34": [(1,)],
+    "q35": [("St. George",)],
+    "q36": [("Staten Island",), ("Brooklyn",), ("Queens",), ("Manhattan",), ("Bronx",)],
+    "q37": [(338000,)],
+    "q38": [("11215",)],
+    "q39": [("BROOKLYN",)],
+    "q40": [("MANHATTAN",)],
+    "q41": [("STATEN ISLAND",)],
+    "q42": [("Manhattan",)],
+    "q43": [("Manhattan",)],
+    "q44": [(pytest.approx(46 / 3),)],
+    "q45": [(6,)],
+    "q46": [("10036",)],
+    "q47": [(1,)],
+    "q48": [(1.0,)],
+    "q49": [(7,)],
+    "q50": [(12,)],
+    "q51": [(21.0,)],
+    "q52": [("MANHATTAN",)],
+    "q53": [("10301",)],
 }
 
 
@@ -46,8 +79,9 @@ def answer(sql: str | None, kind: str = "answer") -> str:
 
 def test_question_set_shape():
     qs = load_questions(QUESTIONS)
-    assert len(qs) == 20
-    assert {lv: sum(q.level == lv for q in qs) for lv in (1, 2, 3)} == {1: 8, 2: 7, 3: 5}
+    assert len(qs) == 60
+    assert len({q.id for q in qs}) == 60
+    assert {lv: sum(q.level == lv for q in qs) for lv in (1, 2, 3)} == {1: 26, 2: 22, 3: 12}
     assert {q.id for q in qs if q.answerable} == set(EXPECTED)
 
 
@@ -84,23 +118,31 @@ def test_common_wrong_answers_are_caught(db):
                          "pow((longitude + 73.9855) * 84300, 2)) <= 500").passed
     # A top-3 list in the wrong order
     assert graded("q13", "SELECT * FROM (VALUES ('11211'), ('11217'), ('11201')) t(z)").miss == "wrong_order"
+    # An inner join drops Staten Island, which had no felonies at all
+    assert graded("q41", "SELECT f.boro_nm FROM nypd_complaints f JOIN (SELECT upper(borough) AS b, "
+                         "sum(pop_est) AS pop FROM zip_areas GROUP BY 1) p ON p.b = f.boro_nm "
+                         "WHERE law_cat_cd = 'FELONY' AND year(rpt_dt) = 2025 GROUP BY f.boro_nm, p.pop "
+                         "ORDER BY count(*) / p.pop LIMIT 1").miss == "wrong_values"
+    # Joining 311 boroughs to zip_areas without matching the case finds nothing
+    assert graded("q40", "SELECT s.borough FROM service_requests s JOIN zip_areas a ON a.borough = s.borough "
+                         "WHERE year(created_date) = 2025 GROUP BY s.borough LIMIT 1").miss == "wrong_row_count"
 
 
 def test_perfect_and_refusing_models(db, tmp_path):
     qs = load_questions(QUESTIONS)
     perfect = ScriptedModel([answer(q.sql) if q.answerable else answer(None, q.expect) for q in qs])
     _, summary, path = run_eval(perfect, db, qs, "agent", out_dir=tmp_path)
-    assert summary["passed"] == 20
-    assert summary["by_level"] == {"1": "8/8", "2": "7/7", "3": "5/5"}
+    assert summary["passed"] == 60
+    assert summary["by_level"] == {"1": "26/26", "2": "22/22", "3": "12/12"}
     assert summary["cost_usd"] == 0.0
 
     refuser = ScriptedModel([answer(None, "decline")] * len(qs))
     records, summary, _ = run_eval(refuser, db, qs, "agent")
-    assert summary["passed"] == 5
-    assert summary["misses"] == {"refused_answerable": 15}
+    assert summary["passed"] == 12
+    assert summary["misses"] == {"refused_answerable": 48}
 
     table = report_markdown(read_summaries([path]))
-    assert "| scripted | agent | 20/20 | 8/8 | 7/7 | 5/5 |" in table
+    assert "| scripted | agent | 60/60 | 26/26 | 22/22 | 12/12 |" in table
 
 
 def test_a_crashing_model_is_a_miss_not_a_crash(db):
