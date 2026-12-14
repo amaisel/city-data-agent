@@ -8,6 +8,8 @@ $ uv run nyc-agent ask "Which borough had the most 311 noise complaints in 2025?
 
 The answer always comes with the query behind it and the rows it returned.
 
+![The agent answering a question about Queens street trees, with its SQL and result rows](docs/demo.gif)
+
 ## Status
 
 First version. What works, and what hasn't been tried yet:
