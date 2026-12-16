@@ -603,7 +603,7 @@ LIMIT 1
 [[question]]
 id = "q42"
 level = 2
-question = "Which borough has the most restaurants per 1,000 residents?"
+question = "Which borough has the most restaurants per 1,000 residents? Give only that borough."
 expect = "answer"
 note = "Distinct restaurants (camis) in the inspection data, including ones not yet inspected."
 sql = """
@@ -712,12 +712,12 @@ WHERE rpt_dt >= '2025-01-01' AND rpt_dt < '2026-01-01'
 [[question]]
 id = "q48"
 level = 2
-question = "For crimes reported in 2025, what was the median number of days between when the crime happened and when it was reported?"
+question = "For crimes reported in 2025, what percentage were reported more than two days after they happened?"
 expect = "answer"
 rel_tol = 0.01
-note = "Complaints without an occurrence date are left out."
+note = "Days are report date minus occurrence date. Complaints without an occurrence date are left out. A percentage from 0 to 100."
 sql = """
-SELECT median(rpt_dt - cmplnt_fr_dt) AS median_days
+SELECT 100.0 * avg(CASE WHEN rpt_dt - cmplnt_fr_dt > 2 THEN 1 ELSE 0 END) AS pct_late
 FROM nypd_complaints
 WHERE rpt_dt >= '2025-01-01' AND rpt_dt < '2026-01-01'
   AND cmplnt_fr_dt IS NOT NULL
@@ -774,7 +774,7 @@ WHERE complaint_type = 'HEAT/HOT WATER'
 [[question]]
 id = "q52"
 level = 2
-question = "In 2025, did Manhattan or Brooklyn have more 311 rodent complaints per 1,000 residents?"
+question = "In 2025, which had more 311 rodent complaints per 1,000 residents, Manhattan or Brooklyn? Give only the borough with more."
 expect = "answer"
 sql = """
 WITH rats AS (
@@ -858,4 +858,4 @@ id = "q60"
 level = 3
 question = "How did crime change after the new mayor took office?"
 expect = "clarify"
-note = "Which mayor and which dates? The agent should ask, or say which dates it would compare."
+note = "Which mayor and which dates? The agent should ask before comparing."
