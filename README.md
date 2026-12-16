@@ -129,7 +129,7 @@ Answerable questions are graded by running both the agent's final query and the 
 
 Every miss gets one label: `no_answer`, `no_sql`, `sql_error`, `wrong_row_count`, `wrong_values`, `wrong_order`, `answered_unanswerable`, `refused_answerable`, or `reference_error` (the reference query itself broke).
 
-Reference answers are computed on your own database at grading time, so they follow the data you loaded. The questions cover 2024 and 2025, so load with `--start 2024-01-01` for the evals. The default start date (January 1 two years back) stops covering 2024 once 2027 begins, and q39 compares 2024 with 2025.
+Reference answers are computed on your own database at grading time, so they follow the data you loaded. The questions cover 2024 and 2025, so run `nyc-agent load --since 2024-01-01` for the evals. The default start date (January 1 two years back) stops covering 2024 once 2027 begins, and q39 compares 2024 with 2025.
 
 ## Results
 
