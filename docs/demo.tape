@@ -8,7 +8,7 @@
 #
 # Installing VHS: `brew install vhs` on a Mac; on Linux see
 # https://github.com/charmbracelet/vhs#installation (it also needs ttyd and
-# ffmpeg). The tape uses GPT-6.1 Terra through `llm` (agent-vm). On the Mac,
+# ffmpeg). The tape uses GPT-6.1 Terra through `llm`. On the Mac,
 # delete ` --model llm:terra` below to use the local default model.
 
 Output docs/demo.gif

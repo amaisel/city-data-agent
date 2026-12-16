@@ -12,12 +12,12 @@ The answer always comes with the query behind it and the rows it returned.
 
 ## Status
 
-First version. What works, and what hasn't been tried yet:
+First version, now run once on the real data.
 
 - **Works, tested:** the data loader, the read-only query layer, the agent loop in all three modes, both model backends' plumbing, the grader, the eval runner, the report and the web page. The tests build a small made-up database through the real load path and drive the agent with scripted models (116 tests, run in CI).
-- **Not yet run on real data:** the loader was written against the live Socrata column lists, but this repo has not downloaded the full datasets yet. Expect a fix or two on the first real load.
-- **Reference answers not yet checked:** the 60 questions have reference SQL that gives the intended answer on the made-up data. Each still needs a person to check it on the real data (`nyc-agent eval refs`).
-- **No model results yet:** nothing has been run through Qwen3.5-4B or GPT-6.1 Terra. The table under [Results](#results) is empty until then.
+- **Loaded for real:** the first full load (December 2026) built 10.9 million 311 requests, 1.6 million NYPD complaints, 295,000 restaurant inspection rows, 684,000 street trees and 177 ZIP areas.
+- **First model results:** GPT-6.1 Terra has run all 60 questions in all three modes. See [Results](#results).
+- **Still to do:** a person still has to check the reference answers on the real data (`nyc-agent eval refs`), and the local Qwen3.5-4B run hasn't happened yet.
 
 ## The data
 
@@ -72,7 +72,7 @@ uv run nyc-agent ask         # interactive
 
 The default model is `mlx:mlx-community/Qwen3.5-4B-4bit` with thinking off, the same default as Elms. Any mlx-lm model works: `--model mlx:<hugging-face-id>`.
 
-### On agent-vm (GPT models through `llm`)
+### With API models (through `llm`)
 
 ```bash
 uv sync
@@ -133,11 +133,30 @@ Reference answers are computed on your own database at grading time, so they fol
 
 ## Results
 
-None yet. After runs, paste the output of `nyc-agent eval report` here.
+First run on the real data, GPT-6.1 Terra through `llm`, December 2026. One run per mode.
+
+| Model | Mode | Score | Level 1 | Level 2 | Level 3 | Mean seconds | Tokens in / out | Cost |
+|---|---|---|---|---|---|---|---|---|
+| GPT-6.1 Terra | single | 59/60 | 26/26 | 21/22 | 12/12 | 5.5 | 162,477 / 12,164 | $0.22 |
+| GPT-6.1 Terra | agent | 58/60 | 26/26 | 20/22 | 12/12 | 21.5 | 268,185 / 45,776 | $0.50 |
+| GPT-6.1 Terra | retry | 58/60 | 26/26 | 21/22 | 11/12 | 21.2 | not recorded | not recorded |
+
+What the misses were:
+
+- **q52** (all three modes): "did Manhattan or Brooklyn have more rodent complaints per 1,000 residents?" The model's text answer was right (Manhattan, 5.32 vs 4.25), but its query returned both boroughs and the reference returns only the winner, so the grader counts a row-count miss. The grader is strict here.
+- **q42** (agent): "which borough has the most restaurants per 1,000 residents?" The text answer named the right borough (Manhattan), but the query returned all five boroughs ranked instead of the top one.
+- **q19** (retry): the `llm` call itself failed on that question, so the run recorded no answer. It's an infrastructure error, not a wrong answer.
+
+What this does and doesn't show:
+
+- A strong API model finds the question set easy, and one call with the whole schema (`single`) did as well as letting the model explore, in a quarter of the time and half the cost. The set needs harder Level 2 questions to tell agent designs apart.
+- The reference answers haven't been checked by a person on the real data yet, so a few of these passes and misses may change.
+- Token counts and cost weren't recorded for the retry run.
+- The local Qwen3.5-4B comparison is next.
 
 ## Next
 
-- Run the first real load and check each reference answer.
+- Check each reference answer on the real data.
 - Compare Qwen3.5-4B (local) with GPT-6.1 Terra across the three modes, with cost and latency.
 - Put the web page somewhere public once the answers have been checked.
 

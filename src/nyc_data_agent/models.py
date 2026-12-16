@@ -1,7 +1,7 @@
 """Model backends. Each takes a chat (system + turns) and returns text.
 
 - `mlx:<hf-id>`  a local model on Apple Silicon through mlx-lm (default Qwen3.5-4B, thinking off)
-- `llm:<name>`   any model the `llm` CLI knows, e.g. `llm:terra` on agent-vm
+- `llm:<name>`   any model the `llm` CLI knows, e.g. `llm:terra`
 - `scripted`     canned replies, for tests
 
 Specs are parsed by `load_model`.
