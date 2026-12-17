@@ -1,0 +1,89 @@
+warning: `VIRTUAL_ENV=/Users/alexmaisel/myenv` does not match the project environment path `.venv` and will be ignored; use `--active` to target the active environment instead
+Fetching 10 files:   0%|          | 0/10 [00:00<?, ?it/s]Fetching 10 files: 100%|██████████| 10/10 [00:00<00:00, 1709.10it/s]
+q01 L1 miss (no_answer)  28.7s
+q02 L1 pass  24.5s
+q03 L1 pass  33.2s
+q04 L1 miss (wrong_values)  22.6s
+q05 L1 pass  23.5s
+q06 L1 pass  22.9s
+q07 L1 miss (sql_error)  25.6s
+q08 L1 pass  24.1s
+q09 L2 miss (sql_error)  35.3s
+q10 L2 miss (sql_error)  30.0s
+q11 L2 miss (wrong_values)  29.0s
+q12 L2 miss (sql_error)  34.1s
+q13 L2 miss (sql_error)  37.7s
+q14 L2 miss (no_answer)  37.0s
+q15 L2 miss (wrong_values)  33.9s
+q16 L3 miss (no_answer)  29.4s
+q17 L3 miss (no_answer)  31.1s
+q18 L3 miss (answered_unanswerable)  33.8s
+q19 L3 miss (no_answer)  31.9s
+q20 L3 miss (no_answer)  31.5s
+q21 L1 pass  37.2s
+q22 L1 pass  35.0s
+q23 L1 miss (no_answer)  37.3s
+q24 L1 pass  45.2s
+q25 L1 miss (no_answer)  34.8s
+q26 L1 miss (no_answer)  34.9s
+q27 L1 pass  33.1s
+q28 L1 miss (no_answer)  32.3s
+q29 L1 miss (wrong_values)  32.6s
+q30 L1 pass  32.0s
+q31 L1 pass  36.2s
+q32 L1 pass  32.8s
+q33 L1 miss (no_answer)  32.2s
+q34 L1 miss (no_answer)  28.8s
+q35 L1 pass  34.8s
+q36 L1 miss (sql_error)  32.8s
+q37 L1 pass  32.0s
+q38 L1 pass  33.4s
+q39 L2 miss (sql_error)  44.6s
+q40 L2 miss (sql_error)  40.2s
+q41 L2 miss (sql_error)  50.6s
+q42 L2 miss (sql_error)  35.6s
+q43 L2 pass  38.3s
+q44 L2 miss (no_answer)  37.1s
+q45 L2 miss (wrong_values)  34.9s
+q46 L2 pass  53.6s
+q47 L2 miss (no_answer)  42.3s
+q48 L2 pass  47.2s
+q49 L2 miss (wrong_values)  40.8s
+q50 L2 pass  47.4s
+q51 L2 miss (sql_error)  44.3s
+q52 L2 miss (sql_error)  56.9s
+q53 L2 miss (sql_error)  42.6s
+q54 L3 miss (no_answer)  36.1s
+q55 L3 miss (answered_unanswerable)  30.5s
+q56 L3 miss (no_answer)  39.2s
+q57 L3 miss (no_answer)  32.9s
+q58 L3 miss (answered_unanswerable)  34.8s
+q59 L3 miss (answered_unanswerable)  32.4s
+q60 L3 pass  30.1s
+
+| Model | Mode | Score | L1 | L2 | L3 | Mean s | Tokens in/out | Cost | Top misses |
+|---|---|---|---|---|---|---|---|---|---|
+| mlx:mlx-community/Qwen3.5-4B-4bit | single | 20/60 | 15/26 | 4/22 | 1/12 | 35.16 | 184,000/8,077 | $0.000 | no_answer 17, sql_error 13, wrong_values 6 |
+
+Miss labels: `no_answer` never called answer (format trouble or ran out of steps); `no_sql` answered without a query; `sql_error` final query failed or timed out; `wrong_row_count` query ran but returned a different number of rows; `wrong_values` right number of rows, different values; `wrong_order` right rows in the wrong order; `answered_unanswerable` answered a question it should have asked about or declined; `refused_answerable` asked or declined on a question the data can answer; `reference_error` the reference query itself failed (fix the question).
+
+Wrote results/20261216-204538-mlx_mlx-community_Qwen3.5-4B-4bit-single.jsonl
+     2112.33 real       162.53 user        64.62 sys
+          1453326336  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+              529435  page reclaims
+               15587  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                  24  messages sent
+                  65  messages received
+                   1  signals received
+               11196  voluntary context switches
+             1171598  involuntary context switches
+           160433708  instructions retired
+            56616896  cycles elapsed
+            11207184  peak memory footprint
+exit 0
