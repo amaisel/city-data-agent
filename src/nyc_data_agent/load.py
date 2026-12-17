@@ -17,9 +17,11 @@ on a 4 GB machine.
 from __future__ import annotations
 
 import datetime as dt
+import functools
 import json
 import os
 import shutil
+import ssl
 import sys
 import time
 import urllib.parse
@@ -57,7 +59,7 @@ def count_url(source: Source, since: dt.date) -> str:
 def _expected_rows(source: Source, since: dt.date) -> int:
     """How many rows Socrata says the source has for this load's window."""
     req = urllib.request.Request(count_url(source, since), headers=_headers())
-    with urllib.request.urlopen(req, timeout=300) as r:
+    with urllib.request.urlopen(req, timeout=300, context=_ssl_context()) as r:
         return int(json.load(r)[0]["n"])
 
 
@@ -77,6 +79,19 @@ def _connect(spill_dir: Path, limits: Limits | None, path: str = ":memory:") -> 
     })
 
 
+@functools.cache
+def _ssl_context() -> ssl.SSLContext:
+    """Verify HTTPS against the operating system's trust store.
+
+    Python builds such as uv's check certificates against their own CA file,
+    which can lack roots the OS trusts (on macOS, the root behind
+    data.cityofnewyork.us), so plain urllib fails with CERTIFICATE_VERIFY_FAILED.
+    """
+    import truststore
+
+    return truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+
+
 def _get(url: str, dest: Path) -> int:
     """Download url to dest with retries; return the number of data rows."""
     headers = _headers()
@@ -84,7 +99,7 @@ def _get(url: str, dest: Path) -> int:
     for attempt in range(4):
         try:
             req = urllib.request.Request(url, headers=headers)
-            with urllib.request.urlopen(req, timeout=900) as r, tmp.open("wb") as f:
+            with urllib.request.urlopen(req, timeout=900, context=_ssl_context()) as r, tmp.open("wb") as f:
                 shutil.copyfileobj(r, f, 1 << 20)  # stream: a page is ~100 MB
             break
         except Exception as e:  # network hiccups and Socrata timeouts
