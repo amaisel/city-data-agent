@@ -1,7 +1,10 @@
 import datetime as dt
 import urllib.parse
 
-from nyc_data_agent.datasets import SERVICE_REQUESTS, default_since
+import pytest
+
+from nyc_data_agent import load
+from nyc_data_agent.datasets import SERVICE_REQUESTS, Source, Table, default_since
 from nyc_data_agent.load import soql_url
 
 
@@ -59,3 +62,48 @@ def test_columns_have_comments_for_the_model(db):
     comments = {name: c for name, _, c in db.columns("restaurant_inspections")}
     assert "count(DISTINCT camis)" in comments["camis"]
     assert all(comments.values())
+
+
+def _fake_pages(monkeypatch, pages, expected):
+    """Serve `pages` (row counts, consumed in order) from a fake _get."""
+    calls = []
+
+    def fake_get(url, dest):
+        rows = pages.pop(0)
+        dest.write_text("a\n" + "1\n" * rows)
+        calls.append(rows)
+        return rows
+
+    monkeypatch.setattr(load, "PAGE_SIZE", 10)
+    monkeypatch.setattr(load, "_get", fake_get)
+    monkeypatch.setattr(load, "_count_rows", lambda p: p.read_text().count("\n") - 1)
+    monkeypatch.setattr(load, "_expected_rows", lambda source, since: expected)
+    return calls
+
+
+def _one_source_table():
+    return Table(name="t", description="", columns={}, transform="",
+                 sources=(Source(dataset_id="abcd-1234", select=("a",)),))
+
+
+def test_download_stops_at_a_short_last_page(tmp_path, monkeypatch):
+    calls = _fake_pages(monkeypatch, [10, 10, 4], expected=24)
+    raw = load.download(_one_source_table(), tmp_path, dt.date(2024, 1, 1))
+    assert calls == [10, 10, 4]
+    assert sorted(p.name for p in raw.glob("*.csv")) == [
+        "abcd-1234-0000.csv", "abcd-1234-0001.csv", "abcd-1234-0002.csv"]
+
+
+def test_download_refetches_a_cut_off_page(tmp_path, monkeypatch):
+    # Page 1 is cut off at 6 rows; the count says there are 24, so it is fetched again.
+    calls = _fake_pages(monkeypatch, [10, 6, 10, 4], expected=24)
+    raw = load.download(_one_source_table(), tmp_path, dt.date(2024, 1, 1))
+    assert calls == [10, 6, 10, 4]
+    assert len(list(raw.glob("*.csv"))) == 3
+    assert [p.name for p in raw.glob("*.short-*")] == ["abcd-1234-0001.short-0"]
+
+
+def test_download_gives_up_on_a_page_that_stays_short(tmp_path, monkeypatch):
+    _fake_pages(monkeypatch, [10, 6, 6, 6], expected=24)
+    with pytest.raises(RuntimeError, match="came back short"):
+        load.download(_one_source_table(), tmp_path, dt.date(2024, 1, 1))

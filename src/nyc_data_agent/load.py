@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import datetime as dt
 import functools
+import json
 import os
 import shutil
 import ssl
@@ -48,6 +49,27 @@ def soql_url(source: Source, since: dt.date, offset: int, limit: int = PAGE_SIZE
     return f"{NYC_API}/{source.dataset_id}.csv?{urllib.parse.urlencode(params)}"
 
 
+def count_url(source: Source, since: dt.date) -> str:
+    params = {"$select": "count(*) AS n"}
+    if source.where:
+        params["$where"] = source.where.format(since=since.isoformat())
+    return f"{NYC_API}/{source.dataset_id}.json?{urllib.parse.urlencode(params)}"
+
+
+def _expected_rows(source: Source, since: dt.date) -> int:
+    """How many rows Socrata says the source has for this load's window."""
+    req = urllib.request.Request(count_url(source, since), headers=_headers())
+    with urllib.request.urlopen(req, timeout=300, context=_ssl_context()) as r:
+        return int(json.load(r)[0]["n"])
+
+
+def _headers() -> dict[str, str]:
+    headers = {"User-Agent": USER_AGENT}
+    if os.environ.get("SOCRATA_APP_TOKEN"):
+        headers["X-App-Token"] = os.environ["SOCRATA_APP_TOKEN"]
+    return headers
+
+
 def _connect(spill_dir: Path, limits: Limits | None, path: str = ":memory:") -> duckdb.DuckDBPyConnection:
     spill_dir.mkdir(parents=True, exist_ok=True)
     return duckdb.connect(path, config={
@@ -72,9 +94,7 @@ def _ssl_context() -> ssl.SSLContext:
 
 def _get(url: str, dest: Path) -> int:
     """Download url to dest with retries; return the number of data rows."""
-    headers = {"User-Agent": USER_AGENT}
-    if os.environ.get("SOCRATA_APP_TOKEN"):
-        headers["X-App-Token"] = os.environ["SOCRATA_APP_TOKEN"]
+    headers = _headers()
     tmp = dest.with_suffix(".part")
     for attempt in range(4):
         try:
@@ -103,7 +123,7 @@ def download(table: Table, data_dir: Path, since: dt.date, refresh: bool = False
             old.unlink()
     marker.write_text(since.isoformat())
     for source in table.sources:
-        page = 0
+        page, total, refetched = 0, 0, 0
         while True:
             dest = raw / f"{source.dataset_id}-{page:04d}.csv"
             if dest.exists() and not refresh:
@@ -112,7 +132,27 @@ def download(table: Table, data_dir: Path, since: dt.date, refresh: bool = False
                 print(f"  {table.name}: {source.dataset_id} page {page}", file=sys.stderr)
                 rows = _get(soql_url(source, since, page * PAGE_SIZE), dest)
             if rows < PAGE_SIZE:
-                break
+                # A short page normally means the end, but a download cut off
+                # mid-stream looks the same. Check the total before stopping.
+                expected = _expected_rows(source, since)
+                if total + rows >= expected:
+                    break
+                n = 0
+                while dest.with_suffix(f".short-{n}").exists():
+                    n += 1
+                dest.rename(dest.with_suffix(f".short-{n}"))  # kept aside, not deleted
+                if refetched == 2:
+                    raise RuntimeError(
+                        f"{table.name}: {source.dataset_id} page {page} came back short "
+                        f"({rows:,} rows; {total + rows:,} of {expected:,} in all) three times. "
+                        "Run the load again to retry from this page."
+                    )
+                print(f"    page {page} was cut off ({rows:,} rows, expected more); fetching it again",
+                      file=sys.stderr)
+                refetched += 1
+                continue
+            total += rows
+            refetched = 0
             page += 1
     return raw
 
