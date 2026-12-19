@@ -54,6 +54,11 @@ class Question:
     ordered: bool = False
     rel_tol: float = 1e-4
     note: str = ""
+    # Templated questions only (evals/templates.toml): the question kind, the
+    # group of rewordings it belongs to, and which wording this is.
+    skill: str = ""
+    group: str = ""
+    phrasing: int = 0
 
     @property
     def answerable(self) -> bool:
