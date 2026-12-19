@@ -155,7 +155,7 @@ What this does and doesn't show:
 - A strong API model finds the question set easy, and one call with the whole schema (`single`) did as well as letting the model explore, in a quarter of the time and half the cost. The set needs harder Level 2 questions to tell agent designs apart.
 - The reference answers haven't been checked by a person on the real data yet, so a few of these passes and misses may change.
 - Token counts and cost weren't recorded for the retry run.
-- The local Qwen3.5-4B comparison is next.
+- Qwen3.5-4B's single-mode result and what its misses were are in the [write-up](WRITEUP.md). Its row joins this table once the agent and retry runs finish.
 - Since this run, q42 and q52 ask for only the top borough, q48 asks for the share of crimes reported more than two days late (the median was 0 days), and q60's note no longer suggests answering. Rerun to update the table.
 
 ## Next
