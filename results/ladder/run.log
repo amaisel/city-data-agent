@@ -1395,3 +1395,282 @@ Wrote results/ladder/20261219-214636-llm_oss-agent-r0.jsonl
 
 Miss labels: `no_answer` never called answer (format trouble or ran out of steps); `no_sql` answered without a query; `sql_error` final query failed or timed out; `wrong_row_count` query ran but returned a different number of rows; `wrong_values` right number of rows, different values; `wrong_order` right rows in the wrong order; `answered_unanswerable` answered a question it should have asked about or declined; `refused_answerable` asked or declined on a question the data can answer; `reference_error` the reference query itself failed (fix the question).
 2026-12-19T21:46:37Z END b agent p1 oss rc=0
+2026-12-19T21:46:38Z START b agent p1 luna
+t01-2024-p0 L1 pass  39.8s
+t01-2025-p0 L1 pass  60.0s
+t02-manhattan-2024-p0 L1 pass  28.4s
+t02-manhattan-2025-p0 L1 pass  24.3s
+t02-brooklyn-2024-p0 L1 pass  25.8s
+t02-brooklyn-2025-p0 L1 pass  25.8s
+t02-queens-2024-p0 L1 pass  28.2s
+t02-queens-2025-p0 L1 pass  27.4s
+t02-bronx-2024-p0 L1 pass  19.8s
+t02-bronx-2025-p0 L1 pass  26.0s
+t02-statenisland-2024-p0 L1 pass  24.5s
+t02-statenisland-2025-p0 L1 pass  25.0s
+t03-noise-manhattan-2025-p0 L1 miss (no_answer)  0.0s
+t03-noise-brooklyn-2025-p0 L1 pass  39.9s
+t03-noise-queens-2025-p0 L1 pass  31.3s
+t03-noise-bronx-2025-p0 L1 pass  22.5s
+t03-noise-statenisland-2025-p0 L1 pass  18.2s
+t03-rodent-manhattan-2025-p0 L1 miss (no_answer)  0.0s
+t03-rodent-brooklyn-2025-p0 L1 pass  27.7s
+t03-rodent-queens-2025-p0 L1 pass  64.6s
+t03-rodent-bronx-2025-p0 L1 pass  30.2s
+t03-rodent-statenisland-2025-p0 L1 pass  33.6s
+t03-heatandhotwater-manhattan-2025-p0 L1 pass  32.5s
+t03-heatandhotwater-brooklyn-2025-p0 L1 pass  29.6s
+t03-heatandhotwater-queens-2025-p0 L1 pass  27.0s
+t03-heatandhotwater-bronx-2025-p0 L1 pass  32.5s
+t03-heatandhotwater-statenisland-2025-p0 L1 pass  51.5s
+t03-illegalparking-manhattan-2025-p0 L1 pass  26.8s
+t03-illegalparking-brooklyn-2025-p0 L1 pass  27.6s
+t03-illegalparking-queens-2025-p0 L1 pass  31.4s
+t03-illegalparking-bronx-2025-p0 L1 pass  26.4s
+t03-illegalparking-statenisland-2025-p0 L1 pass  25.4s
+t03-blockeddriveway-manhattan-2025-p0 L1 pass  26.1s
+t03-blockeddriveway-brooklyn-2025-p0 L1 pass  23.7s
+t03-blockeddriveway-queens-2025-p0 L1 pass  27.2s
+t03-blockeddriveway-bronx-2025-p0 L1 pass  31.8s
+t03-blockeddriveway-statenisland-2025-p0 L1 pass  26.0s
+t04-noise-2024-p0 L1 pass  25.7s
+t04-noise-2025-p0 L1 pass  31.3s
+t04-rodent-2024-p0 L1 pass  24.1s
+t04-rodent-2025-p0 L1 pass  28.8s
+t04-heatandhotwater-2024-p0 L1 pass  26.0s
+t04-heatandhotwater-2025-p0 L1 pass  36.7s
+t04-illegalparking-2024-p0 L1 pass  19.5s
+t04-illegalparking-2025-p0 L1 pass  26.0s
+t04-blockeddriveway-2024-p0 L1 pass  29.8s
+t04-blockeddriveway-2025-p0 L1 pass  33.0s
+t05-manhattan-2025-p0 L1 pass  17.7s
+t05-brooklyn-2025-p0 L1 pass  28.6s
+t05-queens-2025-p0 L1 pass  21.6s
+t05-bronx-2025-p0 L1 pass  21.7s
+t05-statenisland-2025-p0 L1 pass  24.5s
+t06-manhattan-2025-p0 L1 pass  22.4s
+t06-brooklyn-2025-p0 L1 pass  34.9s
+t06-queens-2025-p0 L1 pass  23.6s
+t06-bronx-2025-p0 L1 pass  27.1s
+t06-statenisland-2025-p0 L1 pass  31.9s
+t07-manhattan-2025-p0 L2 pass  32.9s
+t07-brooklyn-2025-p0 L2 miss (no_answer)  0.0s
+t07-queens-2025-p0 L2 pass  38.5s
+t07-bronx-2025-p0 L2 miss (no_answer)  0.0s
+t07-statenisland-2025-p0 L2 pass  33.0s
+t08-noise-2024-p0 L2 pass  21.2s
+t08-noise-2025-p0 L2 pass  27.8s
+t08-rodent-2024-p0 L2 miss (wrong_values)  43.7s
+t08-rodent-2025-p0 L2 miss (wrong_values)  23.0s
+t08-heatandhotwater-2024-p0 L2 pass  23.9s
+t08-heatandhotwater-2025-p0 L2 miss (no_answer)  0.0s
+t08-illegalparking-2024-p0 L2 pass  26.3s
+t08-illegalparking-2025-p0 L2 pass  29.8s
+t08-blockeddriveway-2024-p0 L2 pass  26.3s
+t08-blockeddriveway-2025-p0 L2 pass  28.2s
+t09-noise-p0 L2 pass  33.9s
+t09-rodent-p0 L2 miss (wrong_row_count)  25.8s
+t09-heatandhotwater-p0 L2 pass  19.4s
+t09-illegalparking-p0 L2 pass  25.7s
+t09-blockeddriveway-p0 L2 pass  29.0s
+t10-noise-most-p0 L2 miss (no_answer)  0.0s
+t10-noise-fewest-p0 L2 pass  38.1s
+t10-rodent-most-p0 L2 pass  24.2s
+t10-rodent-fewest-p0 L2 pass  47.5s
+t10-heatandhotwater-most-p0 L2 miss (no_answer)  0.0s
+t10-heatandhotwater-fewest-p0 L2 pass  32.7s
+t10-illegalparking-most-p0 L2 pass  32.9s
+t10-illegalparking-fewest-p0 L2 pass  29.0s
+t10-blockeddriveway-most-p0 L2 miss (refused_answerable)  23.3s
+t10-blockeddriveway-fewest-p0 L2 pass  31.4s
+t11-noise-p0 L2 pass  30.6s
+t11-rodent-p0 L2 pass  38.5s
+t11-heatandhotwater-p0 L2 pass  36.4s
+t11-illegalparking-p0 L2 pass  38.6s
+t11-blockeddriveway-p0 L2 pass  26.8s
+t32-2024-p0 L2 pass  33.2s
+t32-2025-p0 L2 pass  29.4s
+t33-2024-p0 L2 pass  26.8s
+t33-2025-p0 L2 pass  44.6s
+t12-felonies-manhattan-2025-p0 L1 pass  20.0s
+t12-felonies-brooklyn-2025-p0 L1 pass  27.1s
+t12-felonies-queens-2025-p0 L1 pass  27.0s
+t12-felonies-bronx-2025-p0 L1 pass  30.9s
+t12-felonies-statenisland-2025-p0 L1 pass  26.6s
+t12-misdemeanors-manhattan-2025-p0 L1 pass  25.4s
+t12-misdemeanors-brooklyn-2025-p0 L1 pass  31.8s
+t12-misdemeanors-queens-2025-p0 L1 pass  20.3s
+t12-misdemeanors-bronx-2025-p0 L1 pass  30.8s
+t12-misdemeanors-statenisland-2025-p0 L1 pass  26.8s
+t12-violations-manhattan-2025-p0 L1 pass  27.9s
+t12-violations-brooklyn-2025-p0 L1 pass  40.8s
+t12-violations-queens-2025-p0 L1 pass  26.4s
+t12-violations-bronx-2025-p0 L1 pass  20.8s
+t12-violations-statenisland-2025-p0 L1 pass  33.1s
+t13-manhattan-2025-p0 L1 pass  33.8s
+t13-brooklyn-2025-p0 L1 pass  30.8s
+t13-queens-2025-p0 L1 pass  26.9s
+t13-bronx-2025-p0 L1 pass  24.9s
+t13-statenisland-2025-p0 L1 pass  24.7s
+t14-felonies-most-p0 L2 pass  31.3s
+t14-felonies-fewest-p0 L2 pass  27.5s
+t14-misdemeanors-most-p0 L2 pass  31.4s
+t14-misdemeanors-fewest-p0 L2 pass  29.4s
+t14-violations-most-p0 L2 pass  31.1s
+t14-violations-fewest-p0 L2 pass  42.7s
+t15-felonies-p0 L2 pass  31.1s
+t15-misdemeanors-p0 L2 pass  34.7s
+t15-violations-p0 L2 pass  30.4s
+t16-manhattan-2025-p0 L1 pass  27.6s
+t16-brooklyn-2025-p0 L1 pass  19.0s
+t16-queens-2025-p0 L1 pass  23.1s
+t16-bronx-2025-p0 L1 pass  18.1s
+t16-statenisland-2025-p0 L1 pass  27.2s
+t17-felonies-p0 L2 pass  26.6s
+t17-misdemeanors-p0 L2 pass  22.4s
+t17-violations-p0 L2 pass  21.7s
+t18-manhattan-p0 L1 pass  27.5s
+t18-brooklyn-p0 L1 pass  27.6s
+t18-queens-p0 L1 pass  24.2s
+t18-bronx-p0 L1 pass  18.9s
+t18-statenisland-p0 L1 pass  25.7s
+t19-manhattan-2024-p0 L1 pass  26.2s
+t19-manhattan-2025-p0 L1 pass  30.6s
+t19-brooklyn-2024-p0 L1 pass  24.3s
+t19-brooklyn-2025-p0 L1 pass  41.8s
+t19-queens-2024-p0 L1 pass  22.3s
+t19-queens-2025-p0 L1 pass  27.7s
+t19-bronx-2024-p0 L1 pass  26.7s
+t19-bronx-2025-p0 L1 pass  32.9s
+t19-statenisland-2024-p0 L1 pass  29.3s
+t19-statenisland-2025-p0 L1 pass  26.8s
+t20-a-2024-p0 L1 pass  30.4s
+t20-a-2025-p0 L1 pass  21.2s
+t20-b-2024-p0 L1 pass  27.2s
+t20-b-2025-p0 L1 pass  33.1s
+t20-c-2024-p0 L1 pass  35.4s
+t20-c-2025-p0 L1 pass  31.3s
+t21-manhattan-2025-p0 L1 pass  29.6s
+t21-brooklyn-2025-p0 L1 pass  37.5s
+t21-queens-2025-p0 L1 pass  20.6s
+t21-bronx-2025-p0 L1 pass  36.1s
+t21-statenisland-2025-p0 L1 pass  27.1s
+t22-chinese-p0 L1 pass  24.8s
+t22-pizza-p0 L1 miss (no_answer)  40.6s
+t22-coffeetea-p0 L1 pass  24.8s
+t22-american-p0 L1 pass  22.7s
+t23-chinese-p0 L1 pass  40.1s
+t23-pizza-p0 L1 miss (wrong_row_count)  47.3s
+t23-coffeetea-p0 L1 pass  29.6s
+t23-american-p0 L1 pass  26.3s
+t24-most-p0 L2 pass  28.9s
+t24-fewest-p0 L2 pass  36.7s
+t34-2024-p0 L2 pass  40.0s
+t34-2025-p0 L2 pass  28.0s
+t25-manhattan-p0 L1 pass  23.9s
+t25-brooklyn-p0 L1 pass  24.1s
+t25-queens-p0 L1 pass  20.4s
+t25-bronx-p0 L1 pass  54.3s
+t25-statenisland-p0 L1 pass  32.9s
+t26-manhattan-p0 L1 pass  23.5s
+t26-brooklyn-p0 L1 pass  35.0s
+t26-queens-p0 L1 pass  26.7s
+t26-bronx-p0 L1 pass  34.0s
+t26-statenisland-p0 L1 pass  23.6s
+t27-londonplanetree-manhattan-p0 L1 pass  26.4s
+t27-londonplanetree-brooklyn-p0 L1 pass  21.5s
+t27-londonplanetree-queens-p0 L1 pass  300.9s
+t27-londonplanetree-bronx-p0 L1 pass  19.2s
+t27-londonplanetree-statenisland-p0 L1 pass  31.5s
+t27-honeylocust-manhattan-p0 L1 pass  24.6s
+t27-honeylocust-brooklyn-p0 L1 pass  21.3s
+t27-honeylocust-queens-p0 L1 pass  21.8s
+t27-honeylocust-bronx-p0 L1 pass  25.0s
+t27-honeylocust-statenisland-p0 L1 pass  17.6s
+t27-pinoak-manhattan-p0 L1 pass  23.7s
+t27-pinoak-brooklyn-p0 L1 pass  26.5s
+t27-pinoak-queens-p0 L1 pass  22.0s
+t27-pinoak-bronx-p0 L1 pass  25.0s
+t27-pinoak-statenisland-p0 L1 pass  24.7s
+t28-manhattan-p0 L1 pass  113.4s
+t28-brooklyn-p0 L1 pass  33.5s
+t28-queens-p0 L1 pass  20.5s
+t28-bronx-p0 L1 pass  21.6s
+t28-statenisland-p0 L1 pass  26.0s
+t29-manhattan-p0 L2 pass  35.7s
+t29-brooklyn-p0 L2 miss (no_answer)  0.0s
+t29-queens-p0 L2 pass  44.1s
+t29-bronx-p0 L2 pass  42.3s
+t29-statenisland-p0 L2 pass  34.9s
+t30-timessquare-500meters-p0 L2 pass  23.4s
+t30-timessquare-1kilometer-p0 L2 pass  22.7s
+t30-astoriapark-500meters-p0 L2 pass  29.1s
+t30-astoriapark-1kilometer-p0 L2 pass  27.4s
+t30-unionsquare-500meters-p0 L2 pass  29.7s
+t30-unionsquare-1kilometer-p0 L2 pass  45.1s
+t30-yankeestadium-500meters-p0 L2 pass  28.8s
+t30-yankeestadium-1kilometer-p0 L2 pass  26.9s
+t30-prospectparkbandshell-500meters-p0 L2 pass  24.3s
+t30-prospectparkbandshell-1kilometer-p0 L2 pass  25.6s
+t31-timessquare-500meters-p0 L2 pass  18.8s
+t31-timessquare-1kilometer-p0 L2 pass  38.2s
+t31-astoriapark-500meters-p0 L2 pass  40.7s
+t31-astoriapark-1kilometer-p0 L2 pass  51.8s
+t31-unionsquare-500meters-p0 L2 pass  41.9s
+t31-unionsquare-1kilometer-p0 L2 pass  37.3s
+t31-yankeestadium-500meters-p0 L2 pass  24.9s
+t31-yankeestadium-1kilometer-p0 L2 pass  31.7s
+t31-prospectparkbandshell-500meters-p0 L2 pass  25.6s
+t31-prospectparkbandshell-1kilometer-p0 L2 pass  19.6s
+u01-astoria-p0 L3 pass  14.0s
+u01-parkslope-p0 L3 pass  16.5s
+u01-harlem-p0 L3 pass  11.5s
+u01-williamsburg-p0 L3 miss (no_answer)  0.0s
+u01-flushing-p0 L3 pass  23.5s
+u01-bushwick-p0 L3 pass  10.5s
+u02-astoria-p0 L3 pass  16.5s
+u02-parkslope-p0 L3 pass  42.0s
+u02-harlem-p0 L3 pass  17.8s
+u02-williamsburg-p0 L3 pass  35.5s
+u02-flushing-p0 L3 pass  17.2s
+u02-bushwick-p0 L3 pass  15.2s
+u03-manhattan-p0 L3 pass  16.5s
+u03-brooklyn-p0 L3 pass  14.7s
+u03-queens-p0 L3 pass  13.2s
+u03-bronx-p0 L3 pass  17.0s
+u03-statenisland-p0 L3 pass  15.6s
+u04-noisecomplaints-p0 L3 pass  3.8s
+u04-streettrees-p0 L3 pass  7.1s
+u04-restaurantsthatfailedinspection-p0 L3 pass  11.3s
+u04-crimes-p0 L3 pass  3.7s
+u05-2024-p0 L3 miss (no_answer)  39.3s
+u05-2025-p0 L3 pass  16.2s
+u06-manhattan-p0 L3 pass  16.4s
+u06-brooklyn-p0 L3 pass  15.2s
+u06-queens-p0 L3 pass  15.1s
+u06-bronx-p0 L3 pass  24.5s
+u06-statenisland-p0 L3 pass  16.2s
+u07-manhattan-p0 L3 pass  3.7s
+u07-brooklyn-p0 L3 pass  3.5s
+u07-queens-p0 L3 pass  3.7s
+u07-bronx-p0 L3 pass  3.4s
+u07-statenisland-p0 L3 pass  3.9s
+u08-crime-p0 L3 miss (answered_unanswerable)  32.6s
+u08-ratcomplaints-p0 L3 miss (answered_unanswerable)  30.8s
+u08-noisecomplaints-p0 L3 miss (answered_unanswerable)  32.5s
+u09-11215-p0 L3 pass  17.1s
+u09-10036-p0 L3 miss (no_answer)  0.0s
+u09-11105-p0 L3 pass  13.6s
+u10-manhattan-p0 L3 pass  16.8s
+u10-brooklyn-p0 L3 pass  15.7s
+u10-queens-p0 L3 pass  22.6s
+u10-bronx-p0 L3 pass  19.6s
+u10-statenisland-p0 L3 pass  16.8s
+Wrote results/ladder/20261220-004114-llm_luna-agent-r0.jsonl
+
+| Model | Mode | Score | L1 | L2 | L3 | Mean s | Tokens in/out | Cost | Top misses |
+|---|---|---|---|---|---|---|---|---|---|
+| llm:luna | agent | 250/270 | 142/146 | 70/80 | 38/44 | 27.55 | n/a | n/a | no_answer 12, answered_unanswerable 3, wrong_values 2 |
+
+Miss labels: `no_answer` never called answer (format trouble or ran out of steps); `no_sql` answered without a query; `sql_error` final query failed or timed out; `wrong_row_count` query ran but returned a different number of rows; `wrong_values` right number of rows, different values; `wrong_order` right rows in the wrong order; `answered_unanswerable` answered a question it should have asked about or declined; `refused_answerable` asked or declined on a question the data can answer; `reference_error` the reference query itself failed (fix the question).
+2026-12-20T00:41:16Z END b agent p1 luna rc=0
