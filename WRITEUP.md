@@ -1,52 +1,61 @@
-# Can a 4B model on a laptop answer questions about New York from open data?
+# Does a SQL agent need to explore? 5,400 graded answers on New York City open data
 
-*A one-page write-up of city-data-agent, December 2026. Code and setup are in the [README](README.md).*
+*A short write-up of city-data-agent, December 2026. Setup and commands are in the [README](README.md). Raw results and statistics are on the branch [`checkpoint/ladder-runs`](https://github.com/amaisel/city-data-agent/tree/checkpoint/ladder-runs/results/ladder).*
 
 ## The question
 
-Text-to-SQL demos usually run on a frontier model and a tidy schema. I wanted to know two things on real, messy city data: does letting a model explore the database (look at tables, try queries) beat writing one query from the schema in a single call, and how far behind is a small model that runs for free on a MacBook?
+Text-to-SQL agents are usually shown with a frontier model and a tidy schema. I wanted to know, on real and messy city data:
+
+1. Does letting a model explore the database (list tables, try queries, then answer) beat writing one query from the schema in a single call?
+2. How much accuracy do cheaper models give up, and where?
+3. How stable is an answer if you ask again, or ask in different words?
 
 ## What I built
 
-- **Data:** five NYC Open Data sources loaded into DuckDB: 10.9 million 311 requests, 1.6 million NYPD complaints, 295,000 restaurant inspection rows, 684,000 street trees and 177 ZIP areas with population. The loader now checks every table against the API's row count, after a first load silently stopped at 4.8 million 311 rows.
-- **Agent:** four tools (`list_tables`, `describe_table`, `run_sql`, `answer`) in one short loop with no framework. The SQL runs on a read-only connection with file and network access off, a 200-row cap and a 20-second timeout. Three modes: `single` (one call, whole schema in the prompt), `agent` (explore, then answer) and `retry` (agent, plus up to two more tries if the final query fails or returns nothing).
-- **Evals:** 60 questions in three levels: 26 single-table, 22 with joins, rates or date math, and 12 that are vague or unanswerable, where the right move is to ask or decline. The grader runs the model's query and a reference query and compares the rows, and gives every miss one label.
+- **Data:** five NYC Open Data sources in DuckDB: 10.9 million 311 requests, 1.6 million NYPD complaints, 295,000 restaurant inspection rows, 684,000 street trees and 177 ZIP areas with population.
+- **Agent:** four tools (`list_tables`, `describe_table`, `run_sql`, `answer`) in one short loop with no framework, on a read-only connection with file and network access off. `single` mode gets the whole schema in the prompt and writes one query. `agent` mode explores first.
+- **Questions:** 34 templates over boroughs, years, complaint types, offense levels, landmarks and so on expand into 270 question groups: 226 answerable and 44 where the right move is to ask or decline. Each group is tagged with a skill (counts, top-N, per-capita rates, date math, distance, joins) and written three ways.
+- **Grading:** the model's query and a reference query are both run, and the rows compared. Confidence intervals come from a bootstrap that resamples whole question groups. Model-vs-model comparisons are paired on the same questions, with an exact McNemar test.
 
 ## Results
 
-| Model | Mode | Score | Level 1 | Level 2 | Level 3 | Seconds per question | Cost for 60 |
-|---|---|---|---|---|---|---|---|
-| GPT-6.1 Terra (API) | single | **59/60** | 26/26 | 21/22 | 12/12 | 5.5 | $0.22 |
-| GPT-6.1 Terra (API) | agent | 58/60 | 26/26 | 20/22 | 12/12 | 21.5 | $0.50 |
-| GPT-6.1 Terra (API) | retry | 58/60 | 26/26 | 21/22 | 11/12 | 21.2 | not recorded |
-| Qwen3.5-4B, 4-bit (MacBook Air) | single | **20/60** | 15/26 | 4/22 | 1/12 | 35 | $0 |
-| Qwen3.5-4B, 4-bit (MacBook Air) | agent | *pending* (14 of the first 56 in an interrupted run) | | | | about 99 | $0 |
-| Qwen3.5-4B, 4-bit (MacBook Air) | retry | *pending* | | | | | $0 |
+Four Azure models through the `llm` CLI. Single mode was run three times on one wording of all 270 groups, agent mode once, and all three wordings of a random 90 groups once. That is 5,400 graded answers, for about $18.
 
-One run per mode. Terra's three misses were two queries that returned every borough when the question asked for the top one (its text answers were right) and one failed API call.
+| Model | Single mode, 3 runs (95% CI) | Agent mode, 1 run | Grade changed between runs | All 3 wordings agreed | Cost per correct answer | Seconds per question, single / agent |
+|---|---|---|---|---|---|---|
+| gpt-oss-120b | 79.1% (74.7 to 83.2) | 12.2% | 41 of 270 | 66 of 90 | $0.0007 | 4.0 / 31.7 |
+| GPT-6 Luna | 95.2% (92.8 to 97.2) | 92.6% | 18 of 270 | 80 of 90 | $0.0004 | 4.6 / 27.5 |
+| GPT-6.1 Terra | 97.9% (96.3 to 99.1) | 96.3% | 8 of 270 | 81 of 90 | $0.0037 | 5.0 / 19.3 |
+| GPT-6.1 Sol | 98.5% (97.0 to 99.6) | 98.9% | 0 of 270 | 84 of 90 | $0.0069 | 4.4 / 15.0 |
 
-## What went wrong for the small model
+## What I found
 
-The 4B model's 40 single-mode misses fall into three groups, and only one of them is about SQL.
+**1. Exploring didn't pay for itself.** No model did significantly better in agent mode. Luna did worse: on the same questions, single mode got 16 right that agent mode missed, and agent mode got only 5 that single mode missed (p = 0.03). Sol gained one question. Agent mode took 3 to 8 times as long per question, and for Sol, the one agent run with complete token counts, it cost 1.5 times as much. With a good schema in the prompt, one well-written query is as good as a conversation.
 
-1. **It broke the answer format (17 misses).** Ten replies were an `answer` call the parser couldn't read: nine were missing the last closing brace and one had a raw line break inside the SQL string. Seven more answered in prose instead of calling the tool. Six of those were Level 3 questions where the prose was the right move ("best" is subjective, there is no rent data), just not in the form the grader accepts.
-2. **It guessed column names (13 misses).** The schema was in the prompt, but the model wrote `boro` for `borough`, `zip` for `zipcode`, used table aliases it never defined, misspelled a table as `restaurant_injections`, and took a median of a time interval, which DuckDB rejects. In `single` mode it never sees the error.
-3. **It got the logic wrong (10 misses).** Six queries ran but returned the wrong numbers, and four Level 3 questions were filed as answers. Three of those four were really declines sent with the wrong `kind`. The fourth named the restaurant with "the best food" from its inspection score.
+**2. The cheap model is the value pick, except on rates.** Luna is within 3.3 points of Sol at a seventeenth of the cost per correct answer. Most of the gap is one skill: "per 1,000 residents" questions, where Luna scores 69% against Sol's 100%. Its queries join the 311 and NYPD tables, which spell boroughs in capitals, straight to the population table, which uses title case, so boroughs silently drop out of the ranking. Sol adds `upper()`. The schema comments say how each table spells boroughs, so the next experiment is a one-line hint where the join happens.
 
-Counting the right instinct in the wrong format, 9 of the 11 Level 3 misses knew the question couldn't be answered as asked.
+**3. Small models fail at the interface before the reasoning.** gpt-oss-120b scores 79% in single mode but 12% as an agent. On 213 of the 270 questions it wrote tool calls in its own native format, calling a tool named `repo_browser.list_tables` that doesn't exist, and looped until it ran out of steps. Another 13 were blocked by Azure's content filter. The same pattern shows up with a 4B model on a laptop. On the original 60 questions, Qwen3.5-4B scored 20 strict. Repairing the JSON of answers it had right but malformed (usually one missing closing brace) lifts it to 27. [PR #8](https://github.com/amaisel/city-data-agent/pull/8) teaches the agent to read gpt-oss's format.
 
-Exploring made it worse. In `agent` mode the model has to keep the tool format right over many turns, and in the partial run it ended 38 of 56 questions without ever calling `answer`, at about three times the time per question.
+**4. Stability tracks capability, and rewording matters more than re-asking.** Asked the same question three times, Sol gave the same grade on all 270. gpt-oss-120b changed its grade on 41. But a different wording moved even Sol: 6 of 90 groups got different grades across their three wordings. A single-wording benchmark overstates how reliable these models are.
 
-## What this shows, and what it doesn't
+**5. The bigger set found bugs in my own questions.** When the best models all miss a question, the question is usually the problem, and with 270 groups those questions stood out:
+- *"Which borough had the largest increase in reported violations?"* Sol asked whether I meant NYPD violations or restaurant inspection violations, and Luna answered for restaurants. Both are fair readings, and the grader counted both as misses.
+- *"What was the median time to close rodent complaints?"* The reference kept only complaints closed after they were opened. The question never said so, and every model used all closed complaints.
+- *"Where were noise complaints most common, by borough?"* "By borough" reads as "break it down by borough", so models returned all five boroughs. This one wording cost each model 4 or 5 misses.
 
-- **For a frontier model, the question set is too easy to separate designs.** `single` matched `agent` and `retry` in a quarter of the time and under half the cost. Level 2 needs harder questions before the agent loop can show its value.
-- **For a 4B model, the bottleneck is the protocol before the SQL.** Most misses are format and schema-grounding failures, which are engineering problems with known fixes, not a ceiling on what the model understands.
-- **Limits.** One run per mode on 60 questions, so a single question moves the score by almost two points. Reference answers are computed on the loaded data and not yet all checked by hand. The grader is strict about result shape, which cost Terra its one `single` miss. Terra ran before four questions were reworded (q42, q48, q52, q60) and Qwen ran after. The Qwen agent and retry runs stopped when the laptop slept and still have to be rerun.
+The 60 hand-written questions couldn't show any of this. Three of Sol's four misses are these questions, so fixing them would put it at about 99.6%.
+
+## Limits
+
+- Agent mode ran once per model, so its intervals are wider than single mode's.
+- Most templates are one-table or one-join questions. Even the hardest skills top out near 90 to 100% for the best models, so the set can't separate Terra from Sol (a gap of 0.6 points, p = 1).
+- Token counts were missing for some calls in three agent runs, so those runs have no recorded cost.
+- The Qwen numbers are from the earlier 60-question run. The 4B model hasn't run the 270-group set yet, because that needs hours on a Mac.
 
 ## Next
 
-1. Finish the Qwen `agent` and `retry` runs.
-2. Constrain or repair the tool-call JSON, then report a strict score and a format-repaired score side by side, so format failures and reasoning failures are measured separately.
-3. Feed DuckDB's "did you mean" errors back in `single` mode, or let the small model call `describe_table` once before writing, and measure how many of the 13 column-name misses that recovers.
-4. Write harder Level 2 questions and run each configuration several times, so differences between designs are bigger than the noise.
-5. Finish checking the reference answers by hand, then put the web page online.
+1. Merge PR #8, rerun gpt-oss-120b in agent mode, and report the before and after.
+2. Fix the three question bugs and regrade. Every result keeps its SQL, so no model calls are needed.
+3. Run Qwen3.5-4B (and a 9B) on the 270 groups, with strict and format-repaired scores.
+4. Test a borough-spelling hint on Luna and gpt-oss-120b for per-capita questions.
+5. Add harder questions (multi-step, window functions, ambiguous dates) so the top models separate.
