@@ -51,3 +51,14 @@ def test_tool_errors_go_back_to_the_model(db):
     assert tools.run(ToolCall("describe_table", {"table": "rent"})).startswith("Error: No table")
     assert tools.run(ToolCall("run_sql", {"sql": "DELETE FROM zip_areas"})).startswith("Error:")
     assert tools.run(ToolCall("drop_everything", {})).startswith("Error: unknown tool")
+
+
+def test_parses_gpt_oss_native_calls():
+    text = ("<|start|>assistant<|channel|>commentary to=repo_browser.list_tables "
+            "<|constrain|>json<|message|>{}<|call|>")
+    assert parse_tool_call(text) == ToolCall("list_tables", {})
+    text = ('<|channel|>commentary to=functions.run_sql <|constrain|>json<|message|>'
+            '{"sql": "SELECT 1"}<|call|>')
+    assert parse_tool_call(text) == ToolCall("run_sql", {"sql": "SELECT 1"})
+    assert parse_tool_call("to=functions.answer<|message|>{\"kind\": \"decline\"}") == ToolCall(
+        "answer", {"kind": "decline"})

@@ -58,8 +58,29 @@ _FENCE = re.compile(r"```(?:json)?\s*(\{.*?\})\s*```", re.DOTALL)
 _SQL_FENCE = re.compile(r"```sql\s*(.*?)```", re.DOTALL | re.IGNORECASE)
 
 
+# gpt-oss models sometimes fall back to their native "harmony" call format:
+# <|channel|>commentary to=functions.run_sql <|constrain|>json<|message|>{...}<|call|>
+# The namespace before the dot (functions, repo_browser, ...) is ignored.
+_HARMONY = re.compile(
+    r"to=(?:[\w-]+\.)?(\w+)[^<]*(?:<\|constrain\|>\s*\w+\s*)?<\|message\|>(.*?)(?:<\|call\|>|<\|end\|>|$)",
+    re.DOTALL,
+)
+
+
 def parse_tool_call(text: str) -> ToolCall | None:
     """The first tool call in a model's reply, or None."""
+    call = _parse_text_call(text)
+    if call is not None:
+        return call
+    m = _HARMONY.search(text)
+    if m:
+        args = _loads(m.group(2)) if m.group(2).strip() else {}
+        if isinstance(args, dict):
+            return ToolCall(m.group(1), args)
+    return None
+
+
+def _parse_text_call(text: str) -> ToolCall | None:
     candidates = [m.group(1) for m in _BLOCK.finditer(text)]
     candidates += [m.group(1) for m in _FENCE.finditer(text)]
     stripped = text.strip()
