@@ -5562,3 +5562,4 @@ Wrote results/ladder/20261220-073809-llm_sol-single-r0.jsonl
 
 Miss labels: `no_answer` never called answer (format trouble or ran out of steps); `no_sql` answered without a query; `sql_error` final query failed or timed out; `wrong_row_count` query ran but returned a different number of rows; `wrong_values` right number of rows, different values; `wrong_order` right rows in the wrong order; `answered_unanswerable` answered a question it should have asked about or declined; `refused_answerable` asked or declined on a question the data can answer; `reference_error` the reference query itself failed (fix the question).
 2026-12-20T07:38:11Z END d single all-wordings sample90 sol rc=0
+2026-12-20T07:38:12Z spent so far: $15.0145
