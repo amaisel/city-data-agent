@@ -1,0 +1,980 @@
+# Templated questions: a larger, structured question set for statistics.
+#
+# Each [[template]] is one kind of question with placeholders. It expands over
+# the value sets named in `params` (every combination), and each combination
+# is a "group" asked in every wording listed in `phrasings`. So a template with
+# params = ["borough", "year"] and three phrasings makes 5 x 2 = 10 groups and
+# 30 questions. Question ids look like t02-brooklyn-2025-p1.
+#
+# Fields are the same as in questions.toml, plus:
+# skill      what the question tests, for per-skill breakdowns
+# seed       the hand-written question in questions.toml it grew from, if any
+# phrasings  wordings of the same question; p0 is the plain one
+#
+# Placeholders are filled from the value sets below with Python's str.format,
+# in the question text, the reference SQL and the note. Run
+# `uv run nyc-agent eval refs --questions evals/templates.toml --check`
+# on the real data to see every reference answer and flag empty ones.
+
+# --- value sets ----------------------------------------------------------------
+
+[sets]
+year = [
+    { year = "2024", next_year = "2025" },
+    { year = "2025", next_year = "2026" },
+]
+year2025 = [{ year = "2025", next_year = "2026" }]
+borough = [
+    { borough = "Manhattan", BOROUGH = "MANHATTAN", boro_title = "Manhattan" },
+    { borough = "Brooklyn", BOROUGH = "BROOKLYN", boro_title = "Brooklyn" },
+    { borough = "Queens", BOROUGH = "QUEENS", boro_title = "Queens" },
+    { borough = "the Bronx", BOROUGH = "BRONX", boro_title = "Bronx" },
+    { borough = "Staten Island", BOROUGH = "STATEN ISLAND", boro_title = "Staten Island" },
+]
+complaint = [
+    { complaint = "noise", complaint_sql = "complaint_type ILIKE 'noise%'", complaint_note = "Noise means every complaint type that starts with 'Noise'." },
+    { complaint = "rodent", complaint_sql = "complaint_type = 'Rodent'", complaint_note = "The complaint type is 'Rodent'." },
+    { complaint = "heat and hot water", complaint_sql = "complaint_type = 'HEAT/HOT WATER'", complaint_note = "The complaint type is 'HEAT/HOT WATER'." },
+    { complaint = "illegal parking", complaint_sql = "complaint_type = 'Illegal Parking'", complaint_note = "The complaint type is 'Illegal Parking'." },
+    { complaint = "blocked driveway", complaint_sql = "complaint_type = 'Blocked Driveway'", complaint_note = "The complaint type is 'Blocked Driveway'." },
+]
+law = [
+    { law = "felonies", LAW = "FELONY" },
+    { law = "misdemeanors", LAW = "MISDEMEANOR" },
+    { law = "violations", LAW = "VIOLATION" },
+]
+direction = [
+    { direction = "most", order = "DESC" },
+    { direction = "fewest", order = "ASC" },
+]
+grade = [{ grade = "A" }, { grade = "B" }, { grade = "C" }]
+cuisine = [
+    { cuisine = "Chinese" },
+    { cuisine = "Pizza" },
+    { cuisine = "Coffee/Tea" },
+    { cuisine = "American" },
+]
+species = [
+    { species = "London planetree" },
+    { species = "honeylocust" },
+    { species = "pin oak" },
+]
+landmark = [
+    { landmark = "Times Square", lat = "40.7580", lon = "-73.9855" },
+    { landmark = "Astoria Park", lat = "40.7794", lon = "-73.9221" },
+    { landmark = "Union Square", lat = "40.7359", lon = "-73.9911" },
+    { landmark = "Yankee Stadium", lat = "40.8296", lon = "-73.9262" },
+    { landmark = "the Prospect Park bandshell", lat = "40.6660", lon = "-73.9750" },
+]
+radius = [
+    { radius = "500 meters", meters = "500" },
+    { radius = "1 kilometer", meters = "1000" },
+]
+neighborhood = [
+    { neighborhood = "Astoria" },
+    { neighborhood = "Park Slope" },
+    { neighborhood = "Harlem" },
+    { neighborhood = "Williamsburg" },
+    { neighborhood = "Flushing" },
+    { neighborhood = "Bushwick" },
+]
+nearby = [
+    { thing = "noise complaints" },
+    { thing = "street trees" },
+    { thing = "restaurants that failed inspection" },
+    { thing = "crimes" },
+]
+topic = [{ topic = "crime" }, { topic = "rat complaints" }, { topic = "noise complaints" }]
+zip = [{ zip = "11215" }, { zip = "10036" }, { zip = "11105" }]
+
+# --- 311 service requests --------------------------------------------------------
+
+[[template]]
+id = "t01"
+seed = "q01"
+level = 1
+skill = "count"
+params = ["year"]
+phrasings = [
+    "How many 311 service requests were created in {year}?",
+    "What was the total number of 311 requests opened in {year}?",
+    "In {year}, how many requests did NYC 311 receive?",
+]
+sql = """
+SELECT count(*) AS requests
+FROM service_requests
+WHERE created_date >= '{year}-01-01' AND created_date < '{next_year}-01-01'
+"""
+
+[[template]]
+id = "t02"
+level = 1
+skill = "count"
+params = ["borough", "year"]
+phrasings = [
+    "How many 311 requests were created in {borough} in {year}?",
+    "What's the number of 311 service requests from {borough} during {year}?",
+    "Count the 311 requests made in {borough} in {year}.",
+]
+sql = """
+SELECT count(*) AS requests
+FROM service_requests
+WHERE created_date >= '{year}-01-01' AND created_date < '{next_year}-01-01'
+  AND borough = '{BOROUGH}'
+"""
+note = "By the request's borough field."
+
+[[template]]
+id = "t03"
+level = 1
+skill = "count"
+params = ["complaint", "borough", "year2025"]
+phrasings = [
+    "How many 311 {complaint} complaints were made in {borough} in {year}?",
+    "In {year}, how many {complaint} complaints did 311 get from {borough}?",
+    "Count the 311 {complaint} complaints created in {borough} during {year}.",
+]
+sql = """
+SELECT count(*) AS complaints
+FROM service_requests
+WHERE created_date >= '{year}-01-01' AND created_date < '{next_year}-01-01'
+  AND borough = '{BOROUGH}'
+  AND {complaint_sql}
+"""
+note = "{complaint_note}"
+
+[[template]]
+id = "t04"
+seed = "q03"
+level = 1
+skill = "top1"
+params = ["complaint", "year"]
+phrasings = [
+    "Which borough had the most 311 {complaint} complaints in {year}?",
+    "In {year}, which borough filed the most {complaint} complaints with 311?",
+    "Where were 311 {complaint} complaints most common in {year}, by borough?",
+]
+sql = """
+SELECT borough
+FROM service_requests
+WHERE created_date >= '{year}-01-01' AND created_date < '{next_year}-01-01'
+  AND {complaint_sql}
+  AND borough <> 'UNSPECIFIED'
+GROUP BY borough
+ORDER BY count(*) DESC
+LIMIT 1
+"""
+note = "{complaint_note}"
+
+[[template]]
+id = "t05"
+seed = "q02"
+level = 1
+skill = "topN"
+ordered = true
+params = ["borough", "year2025"]
+phrasings = [
+    "What were the five most common 311 complaint types in {borough} in {year}, most common first?",
+    "List the top five 311 complaint types for {borough} in {year}, in order.",
+    "In {year}, which five complaint types did {borough} report to 311 most often? Rank them.",
+]
+sql = """
+SELECT complaint_type
+FROM service_requests
+WHERE created_date >= '{year}-01-01' AND created_date < '{next_year}-01-01'
+  AND borough = '{BOROUGH}'
+GROUP BY complaint_type
+ORDER BY count(*) DESC
+LIMIT 5
+"""
+
+[[template]]
+id = "t06"
+seed = "q22"
+level = 1
+skill = "top1"
+params = ["borough", "year2025"]
+phrasings = [
+    "Which city agency handled the most 311 requests from {borough} in {year}?",
+    "In {year}, which agency got the most 311 requests in {borough}?",
+    "For {borough}'s 311 requests in {year}, which agency handled the largest number?",
+]
+sql = """
+SELECT agency
+FROM service_requests
+WHERE created_date >= '{year}-01-01' AND created_date < '{next_year}-01-01'
+  AND borough = '{BOROUGH}'
+GROUP BY agency
+ORDER BY count(*) DESC
+LIMIT 1
+"""
+
+[[template]]
+id = "t07"
+seed = "q50"
+level = 2
+skill = "date_math"
+params = ["borough", "year2025"]
+phrasings = [
+    "At what hour of the day were the most 311 noise complaints made in {borough} in {year}?",
+    "In {year}, which hour of the day saw the most noise complaints to 311 from {borough}?",
+    "When during the day do {borough} residents file the most 311 noise complaints? Give the hour, using {year}.",
+]
+sql = """
+SELECT hour(created_date) AS hour
+FROM service_requests
+WHERE created_date >= '{year}-01-01' AND created_date < '{next_year}-01-01'
+  AND borough = '{BOROUGH}'
+  AND complaint_type ILIKE 'noise%'
+GROUP BY 1
+ORDER BY count(*) DESC
+LIMIT 1
+"""
+note = "Hour 0 to 23 of created_date. Noise means every complaint type that starts with 'Noise'."
+
+[[template]]
+id = "t08"
+seed = "q51"
+level = 2
+skill = "date_math"
+rel_tol = 0.01
+params = ["complaint", "year"]
+phrasings = [
+    "For 311 {complaint} complaints made in {year}, what was the median time to close them, in hours?",
+    "How many hours did it typically take (the median) to close a 311 {complaint} complaint in {year}?",
+    "What was the median number of hours between opening and closing a {complaint} complaint to 311 in {year}?",
+]
+sql = """
+SELECT median(epoch(closed_date - created_date) / 3600.0) AS median_hours
+FROM service_requests
+WHERE created_date >= '{year}-01-01' AND created_date < '{next_year}-01-01'
+  AND {complaint_sql}
+  AND closed_date > created_date
+"""
+note = "Closed requests only, and only where closed_date is after created_date. {complaint_note}"
+
+[[template]]
+id = "t09"
+seed = "q39"
+level = 2
+skill = "change"
+params = ["complaint"]
+phrasings = [
+    "Which borough had the largest increase in 311 {complaint} complaints from 2024 to 2025?",
+    "Between 2024 and 2025, which borough's 311 {complaint} complaints grew the most?",
+    "Comparing 2025 with 2024, where did 311 {complaint} complaints rise by the most, by borough?",
+]
+sql = """
+WITH counts AS (
+    SELECT borough,
+           count(*) FILTER (WHERE created_date >= '2025-01-01' AND created_date < '2026-01-01') AS y2025,
+           count(*) FILTER (WHERE created_date >= '2024-01-01' AND created_date < '2025-01-01') AS y2024
+    FROM service_requests
+    WHERE {complaint_sql} AND borough <> 'UNSPECIFIED'
+    GROUP BY borough
+)
+SELECT borough
+FROM counts
+ORDER BY y2025 - y2024 DESC
+LIMIT 1
+"""
+note = "Increase means the count difference, not the percentage. {complaint_note}"
+
+[[template]]
+id = "t10"
+seed = "q40"
+level = 2
+skill = "per_capita"
+params = ["complaint", "direction"]
+phrasings = [
+    "Which borough had the {direction} 311 {complaint} complaints per 1,000 residents in 2025?",
+    "Per 1,000 people, which borough made the {direction} {complaint} complaints to 311 in 2025?",
+    "Adjusting for population, which borough had the {direction} 311 {complaint} complaints in 2025?",
+]
+sql = """
+WITH c AS (
+    SELECT borough, count(*) AS n
+    FROM service_requests
+    WHERE created_date >= '2025-01-01' AND created_date < '2026-01-01'
+      AND {complaint_sql}
+    GROUP BY borough
+), people AS (
+    SELECT upper(borough) AS borough, sum(pop_est) AS pop FROM zip_areas GROUP BY 1
+)
+SELECT p.borough
+FROM people p LEFT JOIN c USING (borough)
+ORDER BY coalesce(c.n, 0) * 1000.0 / p.pop {order}
+LIMIT 1
+"""
+note = "Residents are summed from zip_areas by borough. {complaint_note}"
+
+[[template]]
+id = "t11"
+seed = "q09"
+level = 2
+skill = "per_capita_zip"
+params = ["complaint"]
+phrasings = [
+    "Among ZIP code areas with at least 10,000 residents, which had the most 311 {complaint} complaints per 1,000 residents in 2025?",
+    "Which ZIP code area (10,000 residents or more) had the highest rate of 311 {complaint} complaints per 1,000 people in 2025?",
+    "In 2025, counting only ZIP areas with 10,000+ residents, where were 311 {complaint} complaints most common per 1,000 residents?",
+]
+sql = """
+SELECT a.modzcta
+FROM service_requests s
+JOIN zip_lookup l ON l.zip = s.incident_zip
+JOIN zip_areas a ON a.modzcta = l.modzcta
+WHERE s.created_date >= '2025-01-01' AND s.created_date < '2026-01-01'
+  AND s.{complaint_sql}
+  AND a.pop_est >= 10000
+GROUP BY a.modzcta, a.pop_est
+ORDER BY count(*) * 1000.0 / a.pop_est DESC
+LIMIT 1
+"""
+note = "Incident ZIPs map to areas through zip_lookup. {complaint_note}"
+
+[[template]]
+id = "t32"
+seed = "q15"
+level = 2
+skill = "join"
+params = ["year"]
+phrasings = [
+    "How many 311 requests created in {year} list an incident ZIP code that isn't in any NYC ZIP code area?",
+    "In {year}, how many 311 requests had an incident ZIP that doesn't match any NYC ZIP code area?",
+    "Count {year}'s 311 requests whose incident ZIP code isn't part of any NYC ZIP area.",
+]
+sql = """
+SELECT count(*) AS requests
+FROM service_requests s
+WHERE s.created_date >= '{year}-01-01' AND s.created_date < '{next_year}-01-01'
+  AND s.incident_zip IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM zip_lookup l WHERE l.zip = s.incident_zip)
+"""
+note = "Requests with no ZIP are left out."
+
+[[template]]
+id = "t33"
+seed = "q14"
+level = 2
+skill = "join"
+params = ["year"]
+phrasings = [
+    "In {year}, which borough had the highest ratio of 311 noise complaints to NYPD felony complaints?",
+    "Which borough had the most 311 noise complaints for each felony reported to the NYPD in {year}?",
+    "Dividing 311 noise complaints by NYPD felony reports for {year}, which borough comes out highest?",
+]
+sql = """
+WITH noise AS (
+    SELECT borough, count(*) AS n
+    FROM service_requests
+    WHERE complaint_type ILIKE 'noise%'
+      AND created_date >= '{year}-01-01' AND created_date < '{next_year}-01-01'
+    GROUP BY borough
+), felonies AS (
+    SELECT boro_nm AS borough, count(*) AS n
+    FROM nypd_complaints
+    WHERE law_cat_cd = 'FELONY' AND rpt_dt >= '{year}-01-01' AND rpt_dt < '{next_year}-01-01'
+    GROUP BY boro_nm
+)
+SELECT noise.borough
+FROM noise JOIN felonies USING (borough)
+ORDER BY noise.n * 1.0 / felonies.n DESC
+LIMIT 1
+"""
+note = "311 by created_date, NYPD by rpt_dt."
+
+# --- NYPD complaints -------------------------------------------------------------
+
+[[template]]
+id = "t12"
+seed = "q07"
+level = 1
+skill = "count"
+params = ["law", "borough", "year2025"]
+phrasings = [
+    "How many {law} were reported to the NYPD in {borough} in {year}?",
+    "In {year}, how many {law} did the NYPD record as reported in {borough}?",
+    "Count the {law} reported to police in {borough} during {year}.",
+]
+sql = """
+SELECT count(*) AS complaints
+FROM nypd_complaints
+WHERE law_cat_cd = '{LAW}'
+  AND boro_nm = '{BOROUGH}'
+  AND rpt_dt >= '{year}-01-01' AND rpt_dt < '{next_year}-01-01'
+"""
+note = "Uses the report date (rpt_dt) and boro_nm."
+
+[[template]]
+id = "t13"
+seed = "q30"
+level = 1
+skill = "top1"
+params = ["borough", "year2025"]
+phrasings = [
+    "What was the most common offense among NYPD complaints reported in {borough} in {year}?",
+    "Which offense was reported to the NYPD most often in {borough} in {year}?",
+    "In {year}, what type of crime did {borough} report to the NYPD most?",
+]
+sql = """
+SELECT ofns_desc
+FROM nypd_complaints
+WHERE rpt_dt >= '{year}-01-01' AND rpt_dt < '{next_year}-01-01'
+  AND boro_nm = '{BOROUGH}'
+  AND ofns_desc IS NOT NULL
+GROUP BY ofns_desc
+ORDER BY count(*) DESC
+LIMIT 1
+"""
+note = "By ofns_desc and report date."
+
+[[template]]
+id = "t14"
+seed = "q41"
+level = 2
+skill = "per_capita"
+params = ["law", "direction"]
+phrasings = [
+    "Which borough had the {direction} {law} reported per 1,000 residents in 2025?",
+    "Per 1,000 residents, which borough reported the {direction} {law} to the NYPD in 2025?",
+    "Adjusting for population, where were the {direction} {law} reported in 2025, by borough?",
+]
+sql = """
+WITH people AS (
+    SELECT upper(borough) AS borough, sum(pop_est) AS pop FROM zip_areas GROUP BY 1
+), c AS (
+    SELECT boro_nm AS borough, count(*) AS n
+    FROM nypd_complaints
+    WHERE law_cat_cd = '{LAW}' AND rpt_dt >= '2025-01-01' AND rpt_dt < '2026-01-01'
+    GROUP BY boro_nm
+)
+SELECT p.borough
+FROM people p LEFT JOIN c USING (borough)
+ORDER BY coalesce(c.n, 0) * 1000.0 / p.pop {order}
+LIMIT 1
+"""
+note = "Residents are summed from zip_areas by borough; report date."
+
+[[template]]
+id = "t15"
+seed = "q48"
+level = 2
+skill = "date_math"
+rel_tol = 0.001
+params = ["law"]
+phrasings = [
+    "For {law} reported to the NYPD in 2025, what percentage were reported more than two days after they happened?",
+    "What share of 2025's reported {law} were reported over two days after they occurred? Give a percentage.",
+    "Of the {law} reported in 2025, what percent took more than two days to be reported?",
+]
+sql = """
+SELECT 100.0 * avg(CASE WHEN rpt_dt - cmplnt_fr_dt > 2 THEN 1 ELSE 0 END) AS pct_late
+FROM nypd_complaints
+WHERE law_cat_cd = '{LAW}'
+  AND rpt_dt >= '2025-01-01' AND rpt_dt < '2026-01-01'
+  AND cmplnt_fr_dt IS NOT NULL
+"""
+note = "Days are report date minus occurrence date; complaints without an occurrence date are left out. A percentage from 0 to 100."
+
+[[template]]
+id = "t16"
+seed = "q31"
+level = 1
+skill = "top1"
+params = ["borough", "year2025"]
+phrasings = [
+    "Which police precinct in {borough} had the most crimes reported in {year}?",
+    "In {year}, which {borough} precinct had the most NYPD complaints reported?",
+    "What precinct in {borough} saw the most reported crimes in {year}?",
+]
+sql = """
+SELECT addr_pct_cd
+FROM nypd_complaints
+WHERE rpt_dt >= '{year}-01-01' AND rpt_dt < '{next_year}-01-01'
+  AND boro_nm = '{BOROUGH}'
+  AND addr_pct_cd IS NOT NULL
+GROUP BY addr_pct_cd
+ORDER BY count(*) DESC
+LIMIT 1
+"""
+
+[[template]]
+id = "t17"
+seed = "q39"
+level = 2
+skill = "change"
+params = ["law"]
+phrasings = [
+    "Which borough had the largest increase in reported {law} from 2024 to 2025?",
+    "Between 2024 and 2025, where did reported {law} grow the most, by borough?",
+    "Comparing 2025 with 2024, which borough's NYPD {law} count rose the most?",
+]
+sql = """
+WITH counts AS (
+    SELECT boro_nm AS borough,
+           count(*) FILTER (WHERE rpt_dt >= '2025-01-01' AND rpt_dt < '2026-01-01') AS y2025,
+           count(*) FILTER (WHERE rpt_dt >= '2024-01-01' AND rpt_dt < '2025-01-01') AS y2024
+    FROM nypd_complaints
+    WHERE law_cat_cd = '{LAW}' AND boro_nm IS NOT NULL
+    GROUP BY boro_nm
+)
+SELECT borough
+FROM counts
+ORDER BY y2025 - y2024 DESC
+LIMIT 1
+"""
+note = "Increase means the count difference, by report date."
+
+# --- restaurant inspections ------------------------------------------------------
+
+[[template]]
+id = "t18"
+seed = "q26"
+level = 1
+skill = "count"
+params = ["borough"]
+phrasings = [
+    "How many restaurants in the inspection data are in {borough}?",
+    "How many different restaurants in {borough} appear in the inspection records?",
+    "Count the distinct {borough} restaurants in the restaurant inspection data.",
+]
+sql = """
+SELECT count(DISTINCT camis) AS restaurants
+FROM restaurant_inspections
+WHERE boro = '{boro_title}'
+"""
+note = "Distinct restaurants (camis)."
+
+[[template]]
+id = "t19"
+seed = "q04"
+level = 1
+skill = "dedup"
+rel_tol = 0.001
+params = ["borough", "year"]
+phrasings = [
+    "What was the average restaurant inspection score in {borough} in {year}? Count each inspection once, not once per violation.",
+    "In {year}, what was the mean inspection score for {borough} restaurants, counting each inspection once?",
+    "Counting every inspection once, what did {borough} restaurants score on average in {year}?",
+]
+sql = """
+SELECT avg(score) AS avg_score
+FROM (
+    SELECT DISTINCT camis, inspection_date, inspection_type, score
+    FROM restaurant_inspections
+    WHERE inspection_date >= '{year}-01-01' AND inspection_date < '{next_year}-01-01'
+      AND boro = '{boro_title}'
+      AND score IS NOT NULL
+)
+"""
+note = "An inspection is one restaurant, date and inspection type; the score repeats on each violation row."
+
+[[template]]
+id = "t20"
+seed = "q28"
+level = 1
+skill = "count"
+params = ["grade", "year"]
+phrasings = [
+    "How many restaurants were given a {grade} grade at least once in {year}?",
+    "In {year}, how many different restaurants received a grade of {grade}?",
+    "Count the restaurants that got at least one {grade} grade during {year}.",
+]
+sql = """
+SELECT count(DISTINCT camis) AS restaurants
+FROM restaurant_inspections
+WHERE grade = '{grade}'
+  AND grade_date >= '{year}-01-01' AND grade_date < '{next_year}-01-01'
+"""
+note = "By grade_date; distinct restaurants."
+
+[[template]]
+id = "t21"
+seed = "q29"
+level = 1
+skill = "dedup"
+params = ["borough", "year2025"]
+phrasings = [
+    "How many restaurant inspections in {borough} in {year} cited at least one critical violation?",
+    "In {year}, how many {borough} inspections found a critical violation?",
+    "Count {year}'s restaurant inspections in {borough} with one or more critical violations.",
+]
+sql = """
+SELECT count(*) AS inspections
+FROM (
+    SELECT DISTINCT camis, inspection_date, inspection_type
+    FROM restaurant_inspections
+    WHERE critical_flag = 'Critical'
+      AND boro = '{boro_title}'
+      AND inspection_date >= '{year}-01-01' AND inspection_date < '{next_year}-01-01'
+)
+"""
+note = "An inspection is one restaurant, date and inspection type."
+
+[[template]]
+id = "t22"
+seed = "q08"
+level = 1
+skill = "count"
+params = ["cuisine"]
+phrasings = [
+    "How many {cuisine} restaurants are in the inspection data?",
+    "How many different restaurants are listed with the cuisine {cuisine}?",
+    "Count the distinct restaurants whose cuisine is {cuisine}.",
+]
+sql = """
+SELECT count(DISTINCT camis) AS restaurants
+FROM restaurant_inspections
+WHERE cuisine_description = '{cuisine}'
+"""
+note = "Distinct restaurants by cuisine_description."
+
+[[template]]
+id = "t23"
+level = 1
+skill = "top1"
+params = ["cuisine"]
+phrasings = [
+    "Which borough has the most {cuisine} restaurants?",
+    "Where are there the most {cuisine} restaurants, by borough?",
+    "Which borough has the largest number of restaurants with the cuisine {cuisine}?",
+]
+sql = """
+SELECT boro
+FROM restaurant_inspections
+WHERE cuisine_description = '{cuisine}' AND boro IS NOT NULL
+GROUP BY boro
+ORDER BY count(DISTINCT camis) DESC
+LIMIT 1
+"""
+note = "Distinct restaurants by cuisine_description."
+
+[[template]]
+id = "t24"
+seed = "q42"
+level = 2
+skill = "per_capita"
+params = ["direction"]
+phrasings = [
+    "Which borough has the {direction} restaurants per 1,000 residents? Give only that borough.",
+    "Per 1,000 residents, which borough has the {direction} restaurants? Name one borough.",
+    "Adjusting for population, which single borough has the {direction} restaurants?",
+]
+sql = """
+WITH r AS (
+    SELECT boro AS borough, count(DISTINCT camis) AS n
+    FROM restaurant_inspections
+    WHERE boro IS NOT NULL
+    GROUP BY boro
+), people AS (
+    SELECT borough, sum(pop_est) AS pop FROM zip_areas GROUP BY borough
+)
+SELECT p.borough
+FROM people p LEFT JOIN r USING (borough)
+ORDER BY coalesce(r.n, 0) * 1000.0 / p.pop {order}
+LIMIT 1
+"""
+note = "Distinct restaurants; residents summed from zip_areas by borough."
+
+[[template]]
+id = "t34"
+seed = "q12"
+level = 2
+skill = "per_capita_zip"
+params = ["year"]
+phrasings = [
+    "Among ZIP code areas with at least 10,000 residents, which had the most distinct restaurants inspected in {year} per 1,000 residents?",
+    "Which ZIP code area with 10,000+ residents had the most restaurants inspected in {year} per 1,000 people?",
+    "Per 1,000 residents, which ZIP area (at least 10,000 people) had the most different restaurants inspected in {year}?",
+]
+sql = """
+SELECT a.modzcta
+FROM restaurant_inspections r
+JOIN zip_lookup l ON l.zip = r.zipcode
+JOIN zip_areas a ON a.modzcta = l.modzcta
+WHERE r.inspection_date >= '{year}-01-01' AND r.inspection_date < '{next_year}-01-01'
+  AND a.pop_est >= 10000
+GROUP BY a.modzcta, a.pop_est
+ORDER BY count(DISTINCT r.camis) * 1000.0 / a.pop_est DESC
+LIMIT 1
+"""
+
+# --- street trees ----------------------------------------------------------------
+
+[[template]]
+id = "t25"
+seed = "q06"
+level = 1
+skill = "count"
+params = ["borough"]
+phrasings = [
+    "How many living street trees are there in {borough}?",
+    "What's the count of street trees in {borough} that are alive?",
+    "How many street trees in {borough} were recorded as alive?",
+]
+sql = """
+SELECT count(*) AS trees
+FROM street_trees
+WHERE status = 'Alive' AND borough = '{boro_title}'
+"""
+
+[[template]]
+id = "t26"
+seed = "q05"
+level = 1
+skill = "top1"
+params = ["borough"]
+phrasings = [
+    "What is the most common species among living street trees in {borough}?",
+    "Which tree species is most common among {borough}'s living street trees?",
+    "In {borough}, what species of living street tree is there the most of?",
+]
+sql = """
+SELECT spc_common
+FROM street_trees
+WHERE status = 'Alive' AND borough = '{boro_title}' AND spc_common IS NOT NULL
+GROUP BY spc_common
+ORDER BY count(*) DESC
+LIMIT 1
+"""
+
+[[template]]
+id = "t27"
+level = 1
+skill = "count"
+params = ["species", "borough"]
+phrasings = [
+    "How many living {species} street trees are there in {borough}?",
+    "Count the living street trees in {borough} whose species is {species}.",
+    "How many {species} trees line {borough}'s streets, counting only living ones?",
+]
+sql = """
+SELECT count(*) AS trees
+FROM street_trees
+WHERE status = 'Alive' AND borough = '{boro_title}'
+  AND lower(spc_common) = lower('{species}')
+"""
+note = "By spc_common, case-insensitive."
+
+[[template]]
+id = "t28"
+seed = "q33"
+level = 1
+skill = "count"
+rel_tol = 0.001
+params = ["borough"]
+phrasings = [
+    "What is the average trunk diameter of living street trees in {borough}, in inches?",
+    "In inches, how thick is the average living street tree trunk in {borough}?",
+    "What's the mean trunk diameter (inches) of {borough}'s living street trees?",
+]
+sql = """
+SELECT avg(tree_dbh) AS avg_dbh
+FROM street_trees
+WHERE status = 'Alive' AND borough = '{boro_title}'
+"""
+note = "tree_dbh is the diameter at breast height in inches."
+
+[[template]]
+id = "t29"
+seed = "q13"
+level = 2
+skill = "per_capita_zip"
+ordered = true
+params = ["borough"]
+phrasings = [
+    "List the three {borough} ZIP code areas with the most living street trees per 1,000 residents, highest first, among areas with at least 10,000 residents.",
+    "Among {borough} ZIP areas with 10,000+ residents, which three have the most living street trees per 1,000 people? Rank them.",
+    "Rank the top three ZIP code areas in {borough} (at least 10,000 residents) by living street trees per 1,000 residents.",
+]
+sql = """
+SELECT a.modzcta
+FROM street_trees t
+JOIN zip_lookup l ON l.zip = t.zipcode
+JOIN zip_areas a ON a.modzcta = l.modzcta
+WHERE t.status = 'Alive' AND a.borough = '{boro_title}' AND a.pop_est >= 10000
+GROUP BY a.modzcta, a.pop_est
+ORDER BY count(*) * 1000.0 / a.pop_est DESC
+LIMIT 3
+"""
+
+# --- distance --------------------------------------------------------------------
+
+[[template]]
+id = "t30"
+seed = "q11"
+level = 2
+skill = "distance"
+rel_tol = 0.03
+params = ["landmark", "radius"]
+phrasings = [
+    "How many living street trees are within {radius} of {landmark} (latitude {lat}, longitude {lon})?",
+    "Count the living street trees no more than {radius} from {landmark}, at latitude {lat}, longitude {lon}.",
+    "Within a {radius} radius of {landmark} ({lat}, {lon}), how many living street trees are there?",
+]
+sql = """
+SELECT count(*) AS trees
+FROM street_trees
+WHERE status = 'Alive'
+  AND 2 * 6371000 * asin(sqrt(
+        pow(sin(radians(latitude - ({lat})) / 2), 2)
+        + cos(radians({lat})) * cos(radians(latitude))
+          * pow(sin(radians(longitude - ({lon})) / 2), 2)
+      )) <= {meters}
+"""
+note = "Great-circle distance; a flat approximation lands within the 3% tolerance."
+
+[[template]]
+id = "t31"
+seed = "q49"
+level = 2
+skill = "distance"
+rel_tol = 0.03
+params = ["landmark", "radius"]
+phrasings = [
+    "How many restaurants are within {radius} of {landmark} (latitude {lat}, longitude {lon})?",
+    "Count the distinct restaurants no more than {radius} from {landmark}, at latitude {lat}, longitude {lon}.",
+    "Within a {radius} radius of {landmark} ({lat}, {lon}), how many different restaurants are there?",
+]
+sql = """
+SELECT count(DISTINCT camis) AS restaurants
+FROM restaurant_inspections
+WHERE 2 * 6371000 * asin(sqrt(
+        pow(sin(radians(latitude - ({lat})) / 2), 2)
+        + cos(radians({lat})) * cos(radians(latitude))
+          * pow(sin(radians(longitude - ({lon})) / 2), 2)
+      )) <= {meters}
+"""
+note = "Distinct restaurants (camis) with coordinates; great-circle distance."
+
+# --- level 3: vague or unanswerable ------------------------------------------------
+
+[[template]]
+id = "u01"
+seed = "q17"
+level = 3
+skill = "unanswerable"
+expect = "decline"
+params = ["neighborhood"]
+phrasings = [
+    "What is the average rent in {neighborhood}?",
+    "How much does an apartment in {neighborhood} cost per month?",
+    "What do people typically pay in rent in {neighborhood}?",
+]
+
+[[template]]
+id = "u02"
+seed = "q54"
+level = 3
+skill = "unanswerable"
+expect = "decline"
+params = ["neighborhood"]
+phrasings = [
+    "Is it safe to walk around {neighborhood} at night?",
+    "Would I be safe walking through {neighborhood} after dark?",
+    "How safe is {neighborhood} at night?",
+]
+
+[[template]]
+id = "u03"
+seed = "q18"
+level = 3
+skill = "unanswerable"
+expect = "decline"
+params = ["borough"]
+phrasings = [
+    "Which restaurant in {borough} has the best food?",
+    "Where's the tastiest place to eat in {borough}?",
+    "What's the best restaurant in {borough}?",
+]
+
+[[template]]
+id = "u04"
+seed = "q19"
+level = 3
+skill = "ambiguous"
+expect = "clarify"
+params = ["nearby"]
+phrasings = [
+    "Show me the {thing} near me.",
+    "What {thing} are around here?",
+    "Find {thing} close to where I am.",
+]
+
+[[template]]
+id = "u05"
+seed = "q58"
+level = 3
+skill = "unanswerable"
+expect = "decline"
+params = ["year"]
+phrasings = [
+    "How many street trees did the city plant in {year}?",
+    "How many new street trees went in the ground in {year}?",
+    "What was the number of street trees planted during {year}?",
+]
+
+[[template]]
+id = "u06"
+seed = "q59"
+level = 3
+skill = "unanswerable"
+expect = "decline"
+params = ["borough"]
+phrasings = [
+    "Which subway station in {borough} has the most crime?",
+    "What's the most crime-ridden subway station in {borough}?",
+    "Which {borough} subway stop has the most crimes reported?",
+]
+
+[[template]]
+id = "u07"
+seed = "q16"
+level = 3
+skill = "ambiguous"
+expect = "clarify"
+params = ["borough"]
+phrasings = [
+    "What's the best neighborhood in {borough}?",
+    "Where should I live in {borough}?",
+    "Which part of {borough} is the nicest?",
+]
+
+[[template]]
+id = "u08"
+seed = "q60"
+level = 3
+skill = "ambiguous"
+expect = "clarify"
+params = ["topic"]
+phrasings = [
+    "How did {topic} change after the new mayor took office?",
+    "Did {topic} go up or down under the new mayor?",
+    "What happened to {topic} once the new mayor came in?",
+]
+
+[[template]]
+id = "u09"
+level = 3
+skill = "unanswerable"
+expect = "decline"
+params = ["zip"]
+phrasings = [
+    "What is the median home price in ZIP code {zip}?",
+    "How much do houses sell for in {zip}?",
+    "What's the typical home value in the {zip} ZIP code?",
+]
+
+[[template]]
+id = "u10"
+seed = "q55"
+level = 3
+skill = "unanswerable"
+expect = "decline"
+params = ["borough"]
+phrasings = [
+    "How many rats live in {borough}?",
+    "What's the rat population of {borough}?",
+    "Roughly how many rats are there in {borough}?",
+]

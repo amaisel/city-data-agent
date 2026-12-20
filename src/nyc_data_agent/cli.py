@@ -53,16 +53,36 @@ def main(argv: list[str] | None = None) -> int:
     rp.add_argument("--questions", type=Path, default=DEFAULT_QUESTIONS)
     rp.add_argument("--only", nargs="*", help="question ids to run")
     rp.add_argument("--out", type=Path, default=DEFAULT_RESULTS)
+    rp.add_argument("--phrasings", type=int,
+                    help="templated questions: ask only the first n wordings of each (default: all)")
+    rp.add_argument("--sample", type=int, help="run only this many randomly chosen question groups")
+    rp.add_argument("--seed", type=int, default=0, help="random seed for --sample (default 0)")
+    rp.add_argument("--repeats", type=int, default=1,
+                    help="run the whole set this many times, one result file per run")
     sp = esub.add_parser("report", help="summarize result files as a markdown table")
     sp.add_argument("files", nargs="*", type=Path)
+    tp = esub.add_parser("stats", help="confidence intervals, consistency and paired comparisons")
+    tp.add_argument("files", nargs="*", type=Path)
+    tp.add_argument("--by", default="skill", help="breakdown field: skill or level (default skill)")
+    tp.add_argument("--compare", action="store_true",
+                    help="also compare every pair of configs on their shared questions")
+    cp = esub.add_parser("rescore", help="add format-repaired grades to older result files")
+    cp.add_argument("files", nargs="+", type=Path)
+    cp.add_argument("--questions", type=Path, default=DEFAULT_QUESTIONS)
     fp = esub.add_parser("refs", help="print each reference query and its answer on your data")
     fp.add_argument("--questions", type=Path, default=DEFAULT_QUESTIONS)
+    fp.add_argument("--phrasings", type=int, default=1,
+                    help="templated questions: show the first n wordings (default 1)")
+    fp.add_argument("--check", action="store_true",
+                    help="print only references that fail, return no rows, or return only zero or NULL")
 
     args = p.parse_args(argv)
     if args.cmd == "load":
         return _load(args)
     if args.cmd == "eval" and args.eval_cmd == "report":
         return _report(args)
+    if args.cmd == "eval" and args.eval_cmd == "stats":
+        return _stats(args)
     db = Database(args.data / "nyc.duckdb", limits=Limits(args.memory_limit, args.threads))
     if args.cmd == "tables":
         from nyc_data_agent.tools import Tools
@@ -75,6 +95,8 @@ def main(argv: list[str] | None = None) -> int:
         return _serve(args, db)
     if args.eval_cmd == "run":
         return _eval_run(args, db)
+    if args.eval_cmd == "rescore":
+        return _rescore(args, db)
     return _refs(args, db)
 
 
@@ -162,20 +184,93 @@ def _serve(args: argparse.Namespace, db: Database) -> int:
 
 
 def _eval_run(args: argparse.Namespace, db: Database) -> int:
-    from nyc_data_agent.evals.runner import load_questions, report_markdown, run_eval
+    from nyc_data_agent.evals.runner import load_questions, report_markdown, run_eval, sample_groups
 
-    questions = load_questions(args.questions)
+    questions = load_questions(args.questions, phrasings=args.phrasings)
+    qset = args.questions.stem
     if args.only:
         questions = [q for q in questions if q.id in set(args.only)]
+        qset += "-only"
+    if args.sample:
+        questions = sample_groups(questions, args.sample, args.seed)
+        qset += f"-sample{args.sample}s{args.seed}"
+    if args.phrasings:
+        qset += f"-p{args.phrasings}"
 
     def show(rec: dict) -> None:
         mark = "pass" if rec["passed"] else f"miss ({rec['miss']})"
+        if not rec["passed"] and rec.get("repaired_passed"):
+            mark += ", passes after format repair"
         print(f"{rec['id']} L{rec['level']} {mark}  {rec['seconds']:.1f}s", flush=True)
 
-    _, summary, path = run_eval(_model(args), db, questions, args.mode, args.out, on_record=show)
+    model = _model(args)
+    summaries = []
+    for run in range(args.repeats):
+        if args.repeats > 1:
+            print(f"--- run {run + 1} of {args.repeats}")
+        _, summary, path = run_eval(model, db, questions, args.mode, args.out, on_record=show,
+                                    run=run, question_set=qset)
+        summaries.append(summary)
+        print(f"Wrote {path}")
     print()
-    print(report_markdown([summary]))
-    print(f"\nWrote {path}")
+    print(report_markdown(summaries))
+    return 0
+
+
+def _stats(args: argparse.Namespace) -> int:
+    import itertools
+
+    from nyc_data_agent.evals.stats import compare, compare_report, load_configs, report
+
+    files = args.files or sorted(DEFAULT_RESULTS.glob("*.jsonl"))
+    configs = load_configs(files)
+    if not configs:
+        print("No result files. Run `nyc-agent eval run` first.")
+        return 1
+    print(report(configs, by=args.by))
+    if args.compare and len(configs) > 1:
+        pairs = [compare(a, b) for a, b in itertools.combinations(configs, 2)
+                 if a.question_set == b.question_set]
+        if pairs:
+            print()
+            print(compare_report(pairs))
+    return 0
+
+
+def _rescore(args: argparse.Namespace, db: Database) -> int:
+    """Add format-repaired grades to result files written before they existed."""
+    import json
+
+    from nyc_data_agent.evals.grader import grade
+    from nyc_data_agent.evals.repair import repaired_answer
+    from nyc_data_agent.evals.runner import load_questions
+
+    questions = {q.id: q for q in load_questions(args.questions)}
+    for path in args.files:
+        lines = [json.loads(x) for x in path.read_text().strip().splitlines()]
+        fixed = 0
+        for rec in lines:
+            if "id" not in rec:
+                continue
+            rec.setdefault("repaired_passed", rec["passed"])
+            rec.setdefault("repaired", False)
+            q = questions.get(rec["id"])
+            if rec["passed"] or rec.get("kind") != "none" or q is None:
+                continue
+            replies = rec.get("replies") or [rec.get("text") or ""]
+            res = repaired_answer(replies, q.question, "", "")
+            if res is None:
+                continue
+            g = grade(q, res, db)
+            rec.update(repaired=True, repaired_passed=g.passed, repaired_miss=g.miss,
+                       repaired_sql=res.sql)
+            fixed += g.passed
+        for rec in lines:
+            if "summary" in rec:
+                recs = [r for r in lines if "id" in r]
+                rec["summary"]["repaired_passed"] = sum(bool(r["repaired_passed"]) for r in recs)
+        path.write_text("".join(json.dumps(r, default=str) + "\n" for r in lines))
+        print(f"{path}: {fixed} more pass after format repair")
     return 0
 
 
@@ -193,20 +288,42 @@ def _report(args: argparse.Namespace) -> int:
 def _refs(args: argparse.Namespace, db: Database) -> int:
     from nyc_data_agent.evals.runner import load_questions
 
-    for q in load_questions(args.questions):
+    flagged = 0
+    for q in load_questions(args.questions, phrasings=args.phrasings):
+        if not q.answerable:
+            if not args.check:
+                print(f"## {q.id} (level {q.level}) {q.question}")
+                print(f"Expected: {q.expect}\n")
+            continue
+        try:
+            res = db.query(q.sql or "", row_limit=50)
+            problem = _ref_problem(res)
+            body = res.as_text(max_rows=50)
+        except QueryError as e:
+            problem, body = "query failed", f"Reference query failed: {e}"
+        if args.check and not problem:
+            continue
+        flagged += bool(problem)
         print(f"## {q.id} (level {q.level}) {q.question}")
+        if problem:
+            print(f"Problem: {problem}")
         if q.note:
             print(f"Note: {q.note}")
-        if not q.answerable:
-            print(f"Expected: {q.expect}\n")
-            continue
         print(q.sql)
-        try:
-            print(db.query(q.sql or "", row_limit=50).as_text(max_rows=50))
-        except QueryError as e:
-            print(f"Reference query failed: {e}")
+        print(body)
         print()
+    if args.check:
+        print(f"{flagged} reference(s) flagged.")
     return 0
+
+
+def _ref_problem(res) -> str | None:
+    if not res.rows:
+        return "no rows"
+    values = [v for row in res.rows for v in row]
+    if all(v is None or v == 0 for v in values):
+        return "only zero or NULL"
+    return None
 
 
 if __name__ == "__main__":

@@ -134,6 +134,28 @@ Every miss gets one label: `no_answer`, `no_sql`, `sql_error`, `wrong_row_count`
 
 Reference answers are computed on your own database at grading time, so they follow the data you loaded. The questions cover 2024 and 2025, so run `nyc-agent load --since 2024-01-01` for the evals. The default start date (January 1 two years back) stops covering 2024 once 2027 begins, and q39 compares 2024 with 2025.
 
+### The bigger set: templates, repeats and statistics
+
+Sixty questions run once can't tell a two-point difference from noise, so `evals/templates.toml` grows the set. Each template is one kind of question with placeholders (borough, year, complaint type, offense level, landmark and radius, and so on), and expands into every combination of its values: 270 question groups (226 answerable, 44 to ask about or decline), each tagged with a skill (`count`, `top1`, `topN`, `dedup`, `per_capita`, `per_capita_zip`, `change`, `date_math`, `distance`, `join`, `ambiguous`, `unanswerable`). Every group is written three ways, so 810 questions in all, which tests whether a model's answer survives a rewording.
+
+```bash
+uv run nyc-agent eval refs --questions evals/templates.toml --check           # flag empty or failing references
+uv run nyc-agent eval run --questions evals/templates.toml --phrasings 1 --repeats 3 --model llm:terra --mode single
+uv run nyc-agent eval run --questions evals/templates.toml --sample 60 --model llm:terra --mode single   # all three wordings of 60 groups
+uv run nyc-agent eval stats --compare                                            # every result file in results/
+```
+
+`eval stats` groups result files by model, mode and question set, and reports:
+
+- the score with a 95% bootstrap interval that resamples whole question groups, so three wordings of one question don't count as three pieces of evidence;
+- a **format-repaired** score next to the strict one: a reply whose `answer` call was only malformed (a missing closing brace, a raw line break in the SQL) is repaired and graded, so format failures and reasoning failures show up separately. The agent itself never repairs anything;
+- for repeated runs, how many questions always pass, always miss, or flip between runs;
+- for rewordings, how often all wordings of a question get the same grade;
+- cost per correct answer, and a breakdown by skill (or `--by level`);
+- with `--compare`, a paired comparison of every two configs on their shared questions: the score difference with a bootstrap interval, and an exact McNemar test.
+
+`eval rescore` adds format-repaired grades to result files written before they existed.
+
 ## Results
 
 First run on the real data, GPT-6.1 Terra through `llm`, December 2026. One run per mode.
@@ -174,10 +196,11 @@ src/nyc_data_agent/
   tools.py      the four tools and the tool-call format
   agent.py      the loop and the three modes
   models.py     mlx, llm CLI and scripted backends
-  evals/        grader and runner
+  evals/        grader, runner, format repair and statistics
   web.py        the web page (standard library only)
   cli.py        nyc-agent command
-evals/questions.toml
+evals/questions.toml   the 60 hand-written questions
+evals/templates.toml   270 templated question groups, three wordings each
 tests/          made-up data built through the real loader, scripted models
 ```
 

@@ -8,7 +8,9 @@ summary line.
 from __future__ import annotations
 
 import datetime as dt
+import itertools
 import json
+import random
 import re
 import tomllib
 from collections import Counter, defaultdict
@@ -19,14 +21,22 @@ from typing import Any
 from nyc_data_agent.agent import Agent, Result
 from nyc_data_agent.db import Database
 from nyc_data_agent.evals.grader import MISS_LABELS, Grade, Question, grade
+from nyc_data_agent.evals.repair import repaired_answer
 from nyc_data_agent.models import Model
 
 
-def load_questions(path: str | Path) -> list[Question]:
+def load_questions(path: str | Path, phrasings: int | None = None) -> list[Question]:
+    """Questions from questions.toml, or expanded from a templates file.
+
+    `phrasings` keeps only the first n wordings of each templated question
+    (None keeps them all); it has no effect on hand-written questions.
+    """
     data = tomllib.loads(Path(path).read_text())
+    raw = list(data.get("question", []))
+    raw += expand_templates(data.get("template", []), data.get("sets", {}), phrasings)
     questions = []
     seen = set()
-    for q in data.get("question", []):
+    for q in raw:
         question = Question(
             id=q["id"],
             level=int(q["level"]),
@@ -36,6 +46,9 @@ def load_questions(path: str | Path) -> list[Question]:
             ordered=bool(q.get("ordered", False)),
             rel_tol=float(q.get("rel_tol", 1e-4)),
             note=q.get("note", ""),
+            skill=q.get("skill", ""),
+            group=q.get("group", ""),
+            phrasing=int(q.get("phrasing", 0)),
         )
         if question.id in seen:
             raise ValueError(f"duplicate question id {question.id}")
@@ -48,6 +61,53 @@ def load_questions(path: str | Path) -> list[Question]:
     return questions
 
 
+def _slug(value: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "", value.lower().removeprefix("the ")) or "x"
+
+
+def expand_templates(
+    templates: list[dict[str, Any]], sets: dict[str, list[dict[str, str]]], phrasings: int | None = None
+) -> list[dict[str, Any]]:
+    """One question dict per template, combination of set values, and wording."""
+    out = []
+    for t in templates:
+        names = t.get("params", [])
+        for name in names:
+            if name not in sets:
+                raise ValueError(f"{t['id']}: unknown value set {name!r}")
+        wordings = t["phrasings"][:phrasings] if phrasings else t["phrasings"]
+        for combo in itertools.product(*(sets[n] for n in names)):
+            values: dict[str, str] = {}
+            for row in combo:
+                values.update({k: str(v) for k, v in row.items()})
+            group = "-".join([t["id"]] + [_slug(next(iter(row.values()))) for row in combo])
+            for i, wording in enumerate(wordings):
+                try:
+                    out.append({
+                        "id": f"{group}-p{i}",
+                        "group": group,
+                        "phrasing": i,
+                        "level": t["level"],
+                        "skill": t.get("skill", ""),
+                        "question": wording.format(**values),
+                        "expect": t.get("expect", "answer"),
+                        "sql": (t.get("sql") or "").format(**values),
+                        "ordered": t.get("ordered", False),
+                        "rel_tol": t.get("rel_tol", 1e-4),
+                        "note": t.get("note", "").format(**values),
+                    })
+                except KeyError as e:
+                    raise ValueError(f"{t['id']}: placeholder {e} has no value") from e
+    return out
+
+
+def sample_groups(questions: list[Question], n: int, seed: int = 0) -> list[Question]:
+    """Keep every wording of n randomly chosen groups (or questions, when ungrouped)."""
+    keys = list(dict.fromkeys(q.group or q.id for q in questions))
+    keep = set(random.Random(seed).sample(keys, min(n, len(keys))))
+    return [q for q in questions if (q.group or q.id) in keep]
+
+
 def cost_usd(model: Model, tokens_in: int | None, tokens_out: int | None) -> float | None:
     if None in (tokens_in, tokens_out, model.price_in, model.price_out):
         return None
@@ -58,6 +118,9 @@ def record(q: Question, result: Result, g: Grade, model: Model) -> dict[str, Any
     return {
         "id": q.id,
         "level": q.level,
+        "skill": q.skill,
+        "group": q.group,
+        "phrasing": q.phrasing,
         "question": q.question,
         "expect": q.expect,
         "passed": g.passed,
@@ -75,6 +138,19 @@ def record(q: Question, result: Result, g: Grade, model: Model) -> dict[str, Any
     }
 
 
+def repaired_grade(q: Question, result: Result, g: Grade, db: Database) -> dict[str, Any]:
+    """The format-repaired grade: a miss with no parseable answer, re-read leniently."""
+    if g.passed or result.kind != "none":
+        return {"repaired_passed": g.passed, "repaired": False}
+    replies = [s.reply for s in result.steps] or [result.text]
+    fixed = repaired_answer(replies, result.question, result.mode, result.model)
+    if fixed is None:
+        return {"repaired_passed": False, "repaired": False, "replies": replies}
+    rg = grade(q, fixed, db)
+    return {"repaired_passed": rg.passed, "repaired": True, "repaired_miss": rg.miss,
+            "repaired_sql": fixed.sql, "replies": replies}
+
+
 def run_eval(
     model: Model,
     db: Database,
@@ -82,6 +158,8 @@ def run_eval(
     mode: str,
     out_dir: Path | None = None,
     on_record: Callable[[dict[str, Any]], None] | None = None,
+    run: int = 0,
+    question_set: str = "",
 ) -> tuple[list[dict[str, Any]], dict[str, Any], Path | None]:
     agent = Agent(model, db, mode=mode)
     records = []
@@ -90,21 +168,27 @@ def run_eval(
             result = agent.ask(q.question)
             g = grade(q, result, db)
             rec = record(q, result, g, model)
+            rec.update(repaired_grade(q, result, g, db))
         except Exception as e:  # a crashed model call is a miss, not a crashed run
-            rec = {"id": q.id, "level": q.level, "question": q.question, "expect": q.expect,
+            rec = {"id": q.id, "level": q.level, "skill": q.skill, "group": q.group,
+                   "phrasing": q.phrasing, "question": q.question, "expect": q.expect,
                    "passed": False, "miss": "no_answer", "detail": f"error: {e}", "kind": "none",
                    "text": "", "sql": None, "steps": 0, "retries": 0, "seconds": 0.0,
-                   "input_tokens": None, "output_tokens": None, "cost_usd": None}
+                   "input_tokens": None, "output_tokens": None, "cost_usd": None,
+                   "repaired_passed": False, "repaired": False, "error": True}
+        rec["run"] = run
         records.append(rec)
         if on_record:
             on_record(rec)
     summary = summarize(records, model=model.name, mode=mode)
+    summary["run"] = run
+    summary["question_set"] = question_set
     path = None
     if out_dir is not None:
         out_dir.mkdir(parents=True, exist_ok=True)
         stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
         slug = re.sub(r"[^A-Za-z0-9._-]+", "_", model.name)
-        path = out_dir / f"{stamp}-{slug}-{mode}.jsonl"
+        path = out_dir / f"{stamp}-{slug}-{mode}-r{run}.jsonl"
         with path.open("w") as f:
             for rec in records:
                 f.write(json.dumps(rec, default=str) + "\n")
@@ -125,6 +209,7 @@ def summarize(records: list[dict[str, Any]], model: str, mode: str) -> dict[str,
         "mode": mode,
         "questions": len(records),
         "passed": sum(r["passed"] for r in records),
+        "repaired_passed": sum(bool(r.get("repaired_passed", r["passed"])) for r in records),
         "by_level": {str(k): f"{sum(v)}/{len(v)}" for k, v in sorted(by_level.items())},
         "misses": dict(Counter(r["miss"] for r in records if r["miss"])),
         "mean_seconds": round(sum(secs) / len(secs), 2) if secs else None,
