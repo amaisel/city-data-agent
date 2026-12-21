@@ -32,16 +32,16 @@ Four Azure models through the `llm` CLI. Single mode was run three times on one 
 
 **1. Exploring didn't pay for itself.** No model did significantly better in agent mode. Luna did worse: on the same questions, single mode got 16 right that agent mode missed, and agent mode got only 5 that single mode missed (p = 0.03). Sol gained one question. Agent mode took 3 to 8 times as long per question, and for Sol, the one agent run with complete token counts, it cost 1.5 times as much. With a good schema in the prompt, one well-written query is as good as a conversation.
 
-**2. The cheap model is the value pick, except on rates.** Luna is within 3.3 points of Sol at a seventeenth of the cost per correct answer. Most of the gap is one skill: "per 1,000 residents" questions, where Luna scores 69% against Sol's 100%. Its queries join the 311 and NYPD tables, which spell boroughs in capitals, straight to the population table, which uses title case, so boroughs silently drop out of the ranking. Sol adds `upper()`. The schema comments say how each table spells boroughs, so the next experiment is a one-line hint where the join happens.
+**2. The cheap model is the value pick, except on rates.** Luna is within 3.3 points of Sol at about an eighteenth of the cost per correct answer. Most of the gap is one skill: "per 1,000 residents" questions, where Luna scores 69% against Sol's 100%. Most of those misses come from one join: its queries join the 311 and NYPD tables, which spell boroughs in capitals, straight to the population table, which uses title case, so boroughs silently drop out of the ranking. Sol adds `upper()`. The schema comments say how each table spells boroughs, so the next experiment is a one-line hint where the join happens.
 
 **3. Small models fail at the interface before the reasoning.** gpt-oss-120b scores 79% in single mode but 12% as an agent. On 213 of the 270 questions it wrote tool calls in formats the agent doesn't read, mostly its own native one, often calling tools that don't exist (`repo_browser.list_tables` in half of them), and looped until it ran out of steps. Another 13 were blocked by Azure's content filter. The same pattern shows up with a 4B model on a laptop. On the original 60 questions, Qwen3.5-4B scored 20 strict. Repairing the JSON of answers it had right but malformed (usually one missing closing brace) lifts it to 27. [PR #8](https://github.com/amaisel/city-data-agent/pull/8) teaches the agent to read gpt-oss's format.
 
-**4. Stability tracks capability, and rewording matters more than re-asking.** Asked the same question three times, Sol gave the same grade on all 270. gpt-oss-120b changed its grade on 41. But a different wording moved even Sol: 6 of 90 groups got different grades across their three wordings. A single-wording benchmark overstates how reliable these models are.
+**4. Stability tracks capability, and wording matters.** Asked the same question three times, Sol gave the same grade on all 270. gpt-oss-120b changed its grade on 41. But a different wording moved even Sol: 6 of 90 groups got different grades across their three wordings. All six involve the "by borough" wordings in finding 5 (as do 6 of Terra's 9 and 5 of Luna's 10), so for the best models the rewording effect is mostly one ambiguous phrasing. A single-wording benchmark can't see that at all.
 
 **5. The bigger set found bugs in my own questions.** When the best models all miss a question, the question is usually the problem, and with 270 groups those questions stood out:
 - *"Which borough had the largest increase in reported violations?"* Sol asked whether I meant NYPD violations or restaurant inspection violations, and Luna answered for restaurants. Both are fair readings, and the grader counted both as misses.
-- *"What was the median time to close rodent complaints?"* The reference kept only complaints closed after they were opened. The question never said so, and every model used all closed complaints.
-- *"Where were noise complaints most common, by borough?"* "By borough" reads as "break it down by borough", so models returned all five boroughs. Wordings that end in "by borough" cost each model 4 or 5 misses in the rewording run.
+- *"What was the median time to close rodent complaints?"* The reference kept only complaints closed strictly after they were opened, which quietly drops ones closed the moment they were opened. The question never said so. Sol and most Terra runs kept closures at or after opening, the other models kept every closed complaint, and none matched the reference.
+- *"Where were noise complaints most common, by borough?"* "By borough" reads as "break it down by borough", so models returned all five boroughs. Six wordings in the rewording run end this way, and each model returned every borough on 4 or 5 of them.
 
 The 60 hand-written questions couldn't show any of this. Three of Sol's four misses are these questions, so fixing them would put it at about 99.6%.
 
@@ -50,6 +50,7 @@ The 60 hand-written questions couldn't show any of this. Three of Sol's four mis
 - Agent mode ran once per model, so its intervals are wider than single mode's.
 - Most templates are one-table or one-join questions. Even the hardest skills top out near 90 to 100% for the best models, so the set can't separate Terra from Sol (a gap of 0.6 points, p = 1).
 - Token counts were missing for some calls in three agent runs, so those runs have no recorded cost.
+- A person hasn't checked the reference answers yet, so a few passes and misses may still change (finding 5 shows some will).
 - The Qwen numbers are from the earlier 60-question run. The 4B model hasn't run the 270-group set yet, because that needs hours on a Mac.
 
 ## Next
