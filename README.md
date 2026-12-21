@@ -178,7 +178,7 @@ What this does and doesn't show:
 - The local Qwen3.5-4B comparison is next.
 - Since this run, q42 and q52 ask for only the top borough, q48 asks for the share of crimes reported more than two days late (the median was 0 days), and q60's note no longer suggests answering. Rerun to update the table.
 
-The bigger four-model comparison (270 template questions, repeats, rewordings, `single` and `agent`) is written up in [docs/model-ladder.md](docs/model-ladder.md): oss scores 79%, luna 95%, terra 98% and sol 98.5% in `single`, and `agent` doesn't beat it.
+The bigger four-model comparison (270 template questions, repeats, rewordings, `single` and `agent`) is written up in [docs/model-ladder.md](docs/model-ladder.md): oss scores 79%, luna 95%, terra 98% and sol 98.5% in `single`, and `agent` does no better.
 
 ## Next
 

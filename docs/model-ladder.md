@@ -33,10 +33,10 @@ Mean seconds per question in step a and step b: `single` 4.0 to 4.7 for all four
 ### What the numbers support
 
 - **oss is clearly behind; the other three are close.** oss against luna, terra or sol in `single` has p < 1e-10 (McNemar, shared questions). Luna against terra (-2.7 points, p = 0.125) and terra against sol (-0.6 points, p = 1) are not distinguishable on this set. Luna against sol is borderline (-3.3 points, p = 0.06 on wording 1; p = 0.004 on the rewording set).
-- **`agent` didn't beat `single` for any model.** The differences are within about ±3 points, and `agent` has one run per model. It takes 3 to 8 times as long. This matches the first Terra run in the README.
+- **`agent` was not clearly better than `single` for any model.** For luna, terra and sol the difference is within ±3 points (sol's `agent` is 0.4 points higher, p = 1; luna's and terra's `single` are 2.6 and 1.6 points higher), and `agent` has one run per model. oss is 67 points worse in `agent` (see the next bullet). `agent` takes 3 to 8 times as long. This matches the first Terra run in the README.
 - **oss falls apart in `agent` mode.** 226 of its 270 answers were `no_answer`. 213 of those were "no answer after 10 steps" (the step limit). The other 13 were Azure's content filter rejecting the call (label 'Jailbreak'). I didn't look into why it runs out of steps.
 - **The gap shows up on some skills.** On wording 1 in `single`: `per_capita` is 11% (oss), 69% (luna), 89% (terra), 100% (sol); `date_math` is 28% for oss and 89% for the others; `dedup` is 64% for oss and 100% for the others. Level 1 questions are 91 to 100% for everyone; the spread is in Level 2 (oss 46%, luna 87%, terra 93%, sol 95%).
-- **Rewording costs a few points.** Every model scored lower on the rewording set than on wording 1, and 6 to 24 of the 90 groups got different grades across wordings (oss worst). The wording-1 numbers are probably a little optimistic. The 90 groups are a sample, so this is less certain than the repeat results.
+- **Rewording costs a few points, mostly for oss.** In the 90-group rewording run, 6 to 24 of the 90 groups got different grades across their three wordings (oss worst). Within those same 90 groups, wording 1 passed 71 (oss), 85 (luna), 87 (terra) and 88 (sol), against 68/53, 82/84, 86/84 and 86/86 for wordings 2 and 3. So luna, terra and sol lose 1 to 3 questions on the other wordings, and oss loses up to 18 on the third. This is one run on a sample of groups, so it is less certain than the repeat results.
 - **Sol was the steadiest.** Across 3 runs on wording 1 it had 0 flip-flopping questions (266 always pass, 4 always miss). Terra had 8, luna 18, oss 41.
 
 ### Cost
@@ -52,7 +52,7 @@ Most of what terra and sol get wrong, all four models get wrong too (for example
 - **`t17-violations-p0`** ("largest increase in reported violations from 2024 to 2025"): terra and sol ask whether the question means NYPD offenses or restaurant inspection violations, and the grader counts that as `refused_answerable`. The wording is ambiguous, so the model's reply is reasonable.
 - **`t08-rodent-2024-p0`** (median hours to close): terra and sol's replies say they excluded open requests and closing times before creation, and the grader reports "a reference column has no matching column". I didn't work out whether the reference or the model's query is at fault.
 
-I didn't look at the other shared misses. Until each reference is checked by a person (still open in the README), treat 98 to 99% as a ceiling set partly by the question set.
+I didn't look at the other shared misses. Until each reference is checked by a person (still open in the README), read 98 to 99% as the observed range for the best models, not as a measured ceiling: some of the remaining misses may be the question set's fault.
 
 ## Limits
 
