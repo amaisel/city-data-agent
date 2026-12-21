@@ -100,18 +100,24 @@ class Result:
 
     @property
     def input_tokens(self) -> int | None:
+        """Input tokens over the steps that reported a count (None if none did)."""
         return _sum(s.input_tokens for s in self.steps)
 
     @property
     def output_tokens(self) -> int | None:
         return _sum(s.output_tokens for s in self.steps)
 
+    @property
+    def usage_complete(self) -> bool:
+        """True when every step reported both token counts, so the totals are exact."""
+        return bool(self.steps) and all(
+            s.input_tokens is not None and s.output_tokens is not None for s in self.steps
+        )
+
 
 def _sum(values) -> int | None:
-    vals = list(values)
-    if not vals or any(v is None for v in vals):
-        return None
-    return sum(vals)
+    vals = [v for v in values if v is not None]
+    return sum(vals) if vals else None
 
 
 class Agent:

@@ -148,7 +148,7 @@ uv run nyc-agent eval stats --compare                                           
 - a **format-repaired** score next to the strict one: a reply whose `answer` call was only malformed (a missing closing brace, a raw line break in the SQL) is repaired and graded, so format failures and reasoning failures show up separately. The agent itself never repairs anything;
 - for repeated runs, how many questions always pass, always miss, or flip between runs;
 - for rewordings, how often all wordings of a question get the same grade;
-- cost per correct answer, and a breakdown by skill (or `--by level`);
+- cost per correct answer, and a breakdown by skill (or `--by level`). If some questions have no token count (a crashed call, or a step the `llm` log had no usage for), the run's tokens and cost are the sum of what is known and are shown with a leading `≥`;
 - with `--compare`, a paired comparison of every two configs on their shared questions: the score difference with a bootstrap interval, and an exact McNemar test.
 
 `eval rescore` adds format-repaired grades to result files written before they existed.

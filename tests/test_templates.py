@@ -117,3 +117,48 @@ def test_stats_and_refs_commands(tmp_path, db_path, capsys):
     data = str(db_path.parent)
     assert main(["--data", data, "eval", "refs", "--questions", str(TEMPLATES), "--check"]) == 0
     assert "reference(s) flagged" in capsys.readouterr().out
+
+
+def test_one_step_without_a_token_count_keeps_the_known_totals():
+    from nyc_data_agent.agent import Result, Step
+    steps = [Step("a", input_tokens=100, output_tokens=10), Step("b"),
+             Step("c", input_tokens=50, output_tokens=5)]
+    r = Result("q", "agent", "m", "answer", "x", None, steps=steps)
+    assert (r.input_tokens, r.output_tokens, r.usage_complete) == (150, 15, False)
+    whole = Result("q", "agent", "m", "answer", "x", None, steps=[steps[0], steps[2]])
+    assert whole.usage_complete
+    assert not Result("q", "agent", "m", "none", "", None).usage_complete
+    assert Result("q", "agent", "m", "none", "", None, steps=[Step("b")]).input_tokens is None
+
+
+def _rec(cost, complete=True, toks=100):
+    return {"level": 1, "passed": True, "miss": None, "seconds": 1.0, "cost_usd": cost,
+            "input_tokens": toks, "output_tokens": 10, "usage_complete": complete}
+
+
+def test_a_crashed_question_does_not_null_the_run_cost():
+    from nyc_data_agent.evals.runner import report_markdown, summarize
+    crashed = {**_rec(None, False, None), "output_tokens": None}
+    s = summarize([_rec(0.5), _rec(0.25, False), crashed], model="m", mode="agent")
+    assert s["cost_usd"] == 0.75
+    assert (s["input_tokens"], s["output_tokens"]) == (200, 20)
+    assert s["unpriced_questions"] == 2
+    assert summarize([_rec(0.5)], model="m", mode="agent")["unpriced_questions"] == 0
+    # Old result files have no usage_complete: a null cost still counts as unpriced.
+    old = {k: v for k, v in _rec(None, toks=None).items() if k != "usage_complete"}
+    assert summarize([old], model="m", mode="agent")["unpriced_questions"] == 1
+    assert summarize([old], model="m", mode="agent")["cost_usd"] is None
+    assert "≥$0.750" in report_markdown([{**s, "by_level": {"1": "3/3"}, "questions": 3, "passed": 3}])
+
+
+def test_stats_marks_cost_per_correct_as_a_lower_bound(tmp_path):
+    ids = [f"t1-g{g}-p0" for g in range(4)]
+    _write_run(tmp_path / "ok.jsonl", "full", "agent", 0, {i: True for i in ids})
+    _write_run(tmp_path / "low.jsonl", "partial", "agent", 0, {i: True for i in ids})
+    p = tmp_path / "low.jsonl"
+    lines = [json.loads(x) for x in p.read_text().splitlines()]
+    lines[-1]["summary"]["unpriced_questions"] = 2
+    p.write_text("".join(json.dumps(x) + "\n" for x in lines))
+    text = report(load_configs(sorted(tmp_path.glob("*.jsonl"))))
+    assert "$0.0025" in text and "≥$0.0025" in text
+    assert text.count("≥") == 1
