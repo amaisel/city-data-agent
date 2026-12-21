@@ -162,3 +162,32 @@ def test_stats_marks_cost_per_correct_as_a_lower_bound(tmp_path):
     text = report(load_configs(sorted(tmp_path.glob("*.jsonl"))))
     assert "$0.0025" in text and "≥$0.0025" in text
     assert text.count("≥") == 1
+
+
+def test_cost_per_correct_ignores_the_passes_of_runs_without_a_cost(tmp_path):
+    ids = [f"t1-g{g}-p0" for g in range(4)]
+    _write_run(tmp_path / "a-old.jsonl", "m", "agent", 0, {i: True for i in ids})
+    _write_run(tmp_path / "b-new.jsonl", "m", "agent", 1, {i: True for i in ids})
+    p = tmp_path / "a-old.jsonl"
+    lines = [json.loads(x) for x in p.read_text().splitlines()]
+    lines[-1]["summary"]["cost_usd"] = None  # an older file: the run's cost was nulled
+    p.write_text("".join(json.dumps(x) + "\n" for x in lines))
+    text = report(load_configs(sorted(tmp_path.glob("*.jsonl"))))
+    assert "≥$0.0025" in text  # $0.01 over the 4 passes of the priced run, not over all 8
+
+
+def test_a_model_without_prices_has_no_cost_and_no_lower_bound_mark():
+    from nyc_data_agent.evals.runner import report_markdown, summarize
+    rec = {**_rec(None), "usage_complete": True}
+    s = summarize([rec, rec], model="m", mode="agent")
+    assert s["cost_usd"] is None and s["unpriced_questions"] == 0
+    row = report_markdown([{**s, "by_level": {"1": "2/2"}, "questions": 2, "passed": 2}]).splitlines()[2]
+    assert "≥" not in row and "n/a" in row
+
+
+def test_a_crashed_model_call_reaches_the_run_summary(db, tmp_path):
+    qs = load_questions(QUESTIONS)[:2]
+    model = ScriptedModel([])  # raises "ran out of replies" on the first call
+    records, summary, _ = run_eval(model, db, qs, "single")
+    assert all(r["usage_complete"] is False and r["cost_usd"] is None for r in records)
+    assert summary["unpriced_questions"] == 2 and summary["cost_usd"] is None

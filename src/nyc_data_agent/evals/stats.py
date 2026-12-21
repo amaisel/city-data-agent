@@ -177,11 +177,12 @@ def report(configs: list[Config], by: str = "skill") -> str:
     for c in configs:
         cons = consistency(c)
         same, total = paraphrase_agreement(c)
-        passes = sum(r["passed"] for run in c.runs for r in run)
         known = [x for x in c.costs if x is not None]
         # A run with no cost at all (older files) or with unpriced questions makes the total a lower bound.
         low = "≥" if len(known) < len(c.costs) or c.unpriced else ""
-        per = f"{low}${sum(known) / passes:.4f}" if known and passes else "n/a"
+        # Divide by the passes of the runs that have a cost, so a run with no cost doesn't dilute it.
+        priced_passes = sum(r["passed"] for run, x in zip(c.runs, c.costs) if x is not None for r in run)
+        per = f"{low}${sum(known) / priced_passes:.4f}" if known and priced_passes else "n/a"
         cons_s = (f"{cons.get('always pass', 0)} / {cons.get('flips', 0)} / {cons.get('always miss', 0)}"
                   if cons else "one run")
         agree = f"{same}/{total}" if total else "n/a"

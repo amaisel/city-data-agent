@@ -214,7 +214,7 @@ f.addEventListener("submit", async (ev) => {
       r.steps.forEach(s => { d.append(el("p", s.tool, "meta")); d.append(el("pre", s.observation)); });
       out.append(d);
     }
-    const toks = r.input_tokens ? ", " + r.input_tokens.toLocaleString() + " in / " + r.output_tokens.toLocaleString() + " out tokens" : "";
+    const toks = r.input_tokens ? ", " + r.input_tokens.toLocaleString() + " in / " + (r.output_tokens || 0).toLocaleString() + " out tokens" : "";
     out.append(el("p", r.model + ", " + r.mode + " mode, " + r.seconds + "s" + toks, "meta"));
   } catch (e) {
     out.replaceChildren(el("p", "Couldn't reach the server: " + e, "error"));
