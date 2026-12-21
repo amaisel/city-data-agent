@@ -1,0 +1,63 @@
+# Model ladder: four API models on the 270 template questions
+
+Run on 2026-12-19 and 2026-12-20. This compares four models on the same questions, in `single` and `agent` mode, with repeats and rewordings. The models are the `llm` aliases `oss` (gpt-oss-120b), `luna` (gpt-6-luna), `terra` (gpt-6.1-terra) and `sol` (gpt-6.2-sol).
+
+Raw results are in `results/ladder/` (one `.jsonl` per run). `stats.md` and `stats-by-level.md` are the full output of `eval stats --compare`. `run.sh` is the script that ran the ladder.
+
+## What ran
+
+All runs used `evals/templates.toml` (270 question groups, three wordings each) on the full NYC data, one run at a time.
+
+| Step | What | Runs per model |
+|---|---|---|
+| a | `single`, wording 1 of each group (270 questions) | 1 |
+| b | `agent`, wording 1 | 1 |
+| c | `single`, wording 1, two more repeats | 2 |
+| d | `single`, a random 90 groups with all three wordings (270 questions, seed 0) | 1 |
+
+So `single` on wording 1 has 3 runs per model, `agent` has one, and the rewording set has one.
+
+## Results
+
+Scores are strict grades with a 95% bootstrap interval that resamples whole question groups. The format-repaired score was within 0.4 points of the strict one for every config, so format failures aren't what separates these models.
+
+| Model | `single`, 3 runs | `agent`, 1 run | `single`, all wordings of 90 groups | Wordings that agree |
+|---|---|---|---|---|
+| oss | 79.1% (74.7 to 83.2) | 12.2% (8.5 to 16.3) | 71.1% (63.0 to 78.5) | 66/90 |
+| luna | 95.2% (92.8 to 97.2) | 92.6% (89.6 to 95.6) | 93.0% (88.5 to 96.7) | 80/90 |
+| terra | 97.9% (96.3 to 99.1) | 96.3% (93.7 to 98.1) | 95.2% (91.9 to 98.1) | 81/90 |
+| sol | 98.5% (97.0 to 99.6) | 98.9% (97.4 to 100.0) | 96.3% (93.0 to 98.9) | 84/90 |
+
+Mean seconds per question in step a and step b: `single` 4.0 to 4.7 for all four models; `agent` 31.8 (oss), 27.6 (luna), 19.3 (terra), 15.0 (sol).
+
+### What the numbers support
+
+- **oss is clearly behind; the other three are close.** oss against luna, terra or sol in `single` has p < 1e-10 (McNemar, shared questions). Luna against terra (-2.7 points, p = 0.125) and terra against sol (-0.6 points, p = 1) are not distinguishable on this set. Luna against sol is borderline (-3.3 points, p = 0.06 on wording 1; p = 0.004 on the rewording set).
+- **`agent` didn't beat `single` for any model.** The differences are within about ±3 points, and `agent` has one run per model. It takes 3 to 8 times as long. This matches the first Terra run in the README.
+- **oss falls apart in `agent` mode.** 226 of its 270 answers were `no_answer`. 213 of those were "no answer after 10 steps" (the step limit). The other 13 were Azure's content filter rejecting the call (label 'Jailbreak'). I didn't look into why it runs out of steps.
+- **The gap shows up on some skills.** On wording 1 in `single`: `per_capita` is 11% (oss), 69% (luna), 89% (terra), 100% (sol); `date_math` is 28% for oss and 89% for the others; `dedup` is 64% for oss and 100% for the others. Level 1 questions are 91 to 100% for everyone; the spread is in Level 2 (oss 46%, luna 87%, terra 93%, sol 95%).
+- **Rewording costs a few points.** Every model scored lower on the rewording set than on wording 1, and 6 to 24 of the 90 groups got different grades across wordings (oss worst). The wording-1 numbers are probably a little optimistic. The 90 groups are a sample, so this is less certain than the repeat results.
+- **Sol was the steadiest.** Across 3 runs on wording 1 it had 0 flip-flopping questions (266 always pass, 4 always miss). Terra had 8, luna 18, oss 41.
+
+### Cost
+
+At list prices, `single` on 270 questions costs about $0.14 (oss), $0.10 (luna), $0.99 (terra) and $1.83 (sol) per run. Cost per correct answer: $0.0007, $0.0004, $0.0037 and $0.0069. The one sol `agent` run cost $2.79, which is $0.0104 per correct answer.
+
+The ladder's real total is higher than the runner's own sum. For the oss, luna and terra `agent` runs the summary says `cost_usd: null`, because one step in each had no token count, so the run total is dropped. `run.sh`'s spend guard summed only the recorded costs ($15.01), so it missed those three runs. The llm log (every call, tokens priced at the list prices in `models.py`, no cache discount) gives about **$18.0** for the whole ladder: oss $1.03, luna $0.76, terra $6.15, sol $10.09. The $45 stop was never close. The null-cost bug is not fixed here.
+
+### The misses that remain are mostly the same questions
+
+Most of what terra and sol get wrong, all four models get wrong too (for example `t08-rodent-*`, `t17-violations-*`, `t04-noise-2024-p2`, `t09-heatandhotwater-p2`, `t23-chinese-p1`). That points at questions or references rather than model ability. I checked two:
+
+- **`t17-violations-p0`** ("largest increase in reported violations from 2024 to 2025"): terra and sol ask whether the question means NYPD offenses or restaurant inspection violations, and the grader counts that as `refused_answerable`. The wording is ambiguous, so the model's reply is reasonable.
+- **`t08-rodent-2024-p0`** (median hours to close): terra and sol's replies say they excluded open requests and closing times before creation, and the grader reports "a reference column has no matching column". I didn't work out whether the reference or the model's query is at fault.
+
+I didn't look at the other shared misses. Until each reference is checked by a person (still open in the README), treat 98 to 99% as a ceiling set partly by the question set.
+
+## Limits
+
+- `agent` is one run per model, so its scores carry more noise than the `single` ones.
+- The step-limit and content-filter failures for oss in `agent` mode are real results for this setup (10 steps, this prompt), not a statement about gpt-oss-120b in general.
+- Sol is gpt-6.2-sol while the README's first run used gpt-6.1 Terra; `sol` and `terra` are aliases that can move.
+- The reference answers haven't been checked by a person.
+- Costs use the list prices in `models.py` and ignore any prompt-cache discount.

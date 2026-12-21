@@ -17,6 +17,7 @@ First version, now run once on the real data.
 - **Works, tested:** the data loader, the read-only query layer, the agent loop in all three modes, both model backends' plumbing, the grader, the eval runner, the report and the web page. The tests build a small made-up database through the real load path and drive the agent with scripted models (116 tests, run in CI).
 - **Loaded for real:** the first full load (December 2026) built 10.9 million 311 requests, 1.6 million NYPD complaints, 295,000 restaurant inspection rows, 684,000 street trees and 177 ZIP areas.
 - **First model results:** GPT-6.1 Terra has run all 60 questions in all three modes. See [Results](#results).
+- **Model ladder:** oss, luna, terra and sol have run the 270 template questions with repeats and rewordings. See [docs/model-ladder.md](docs/model-ladder.md).
 - **Still to do:** a person still has to check the reference answers on the real data (`nyc-agent eval refs`), and the local Qwen3.5-4B run hasn't happened yet.
 
 ## The data
@@ -176,6 +177,8 @@ What this does and doesn't show:
 - Token counts and cost weren't recorded for the retry run.
 - The local Qwen3.5-4B comparison is next.
 - Since this run, q42 and q52 ask for only the top borough, q48 asks for the share of crimes reported more than two days late (the median was 0 days), and q60's note no longer suggests answering. Rerun to update the table.
+
+The bigger four-model comparison (270 template questions, repeats, rewordings, `single` and `agent`) is written up in [docs/model-ladder.md](docs/model-ladder.md): oss scores 79%, luna 95%, terra 98% and sol 98.5% in `single`, and `agent` doesn't beat it.
 
 ## Next
 
