@@ -247,10 +247,8 @@ def report_markdown(summaries: list[dict[str, Any]]) -> str:
         misses = ", ".join(f"{k} {v}" for k, v in Counter(s["misses"]).most_common(3)) or "none"
         # With questions missing a token count the totals are lower bounds: mark them "at least".
         low = "≥" if s.get("unpriced_questions") else ""
-        toks = (
-            f"{low}{s['input_tokens']:,}/{s['output_tokens']:,}"
-            if s["input_tokens"] is not None and s["output_tokens"] is not None else "n/a"
-        )
+        side = [f"{low}{n:,}" if n is not None else "n/a" for n in (s["input_tokens"], s["output_tokens"])]
+        toks = "n/a" if side == ["n/a", "n/a"] else "/".join(side)
         cost = "n/a" if s["cost_usd"] is None else f"{low}${s['cost_usd']:.3f}"
         row = [s["model"], s["mode"], f"{s['passed']}/{s['questions']}"]
         row += [s["by_level"].get(lv, "-") for lv in levels]
