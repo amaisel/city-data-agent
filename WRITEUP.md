@@ -14,7 +14,7 @@ Text-to-SQL agents are usually shown with a frontier model and a tidy schema. I 
 
 - **Data:** five NYC Open Data sources in DuckDB: 10.9 million 311 requests, 1.6 million NYPD complaints, 295,000 restaurant inspection rows, 684,000 street trees and 177 ZIP areas with population.
 - **Agent:** four tools (`list_tables`, `describe_table`, `run_sql`, `answer`) in one short loop with no framework, on a read-only connection with file and network access off. `single` mode gets the whole schema in the prompt and writes one query. `agent` mode explores first.
-- **Questions:** 34 templates over boroughs, years, complaint types, offense levels, landmarks and so on expand into 270 question groups: 226 answerable and 44 where the right move is to ask or decline. Each group is tagged with a skill (counts, top-N, per-capita rates, date math, distance, joins) and written three ways.
+- **Questions:** 44 templates over boroughs, years, complaint types, offense levels, landmarks and so on expand into 270 question groups: 226 answerable and 44 where the right move is to ask or decline. Each group is tagged with a skill (counts, top-N, per-capita rates, date math, distance, joins) and written three ways.
 - **Grading:** the model's query and a reference query are both run, and the rows compared. Confidence intervals come from a bootstrap that resamples whole question groups. Model-vs-model comparisons are paired on the same questions, with an exact McNemar test.
 
 ## Results
@@ -23,9 +23,9 @@ Four Azure models through the `llm` CLI. Single mode was run three times on one 
 
 | Model | Single mode, 3 runs (95% CI) | Agent mode, 1 run | Grade changed between runs | All 3 wordings agreed | Cost per correct answer | Seconds per question, single / agent |
 |---|---|---|---|---|---|---|
-| gpt-oss-120b | 79.1% (74.7 to 83.2) | 12.2% | 41 of 270 | 66 of 90 | $0.0007 | 4.0 / 31.7 |
+| gpt-oss-120b | 79.1% (74.7 to 83.2) | 12.2% | 41 of 270 | 66 of 90 | $0.0007 | 3.9 / 31.7 |
 | GPT-6 Luna | 95.2% (92.8 to 97.2) | 92.6% | 18 of 270 | 80 of 90 | $0.0004 | 4.6 / 27.5 |
-| GPT-6.1 Terra | 97.9% (96.3 to 99.1) | 96.3% | 8 of 270 | 81 of 90 | $0.0037 | 5.0 / 19.3 |
+| GPT-6.1 Terra | 97.9% (96.3 to 99.1) | 96.3% | 8 of 270 | 81 of 90 | $0.0037 | 5.1 / 19.3 |
 | GPT-6.1 Sol | 98.5% (97.0 to 99.6) | 98.9% | 0 of 270 | 84 of 90 | $0.0069 | 4.4 / 15.0 |
 
 ## What I found
@@ -34,14 +34,14 @@ Four Azure models through the `llm` CLI. Single mode was run three times on one 
 
 **2. The cheap model is the value pick, except on rates.** Luna is within 3.3 points of Sol at a seventeenth of the cost per correct answer. Most of the gap is one skill: "per 1,000 residents" questions, where Luna scores 69% against Sol's 100%. Its queries join the 311 and NYPD tables, which spell boroughs in capitals, straight to the population table, which uses title case, so boroughs silently drop out of the ranking. Sol adds `upper()`. The schema comments say how each table spells boroughs, so the next experiment is a one-line hint where the join happens.
 
-**3. Small models fail at the interface before the reasoning.** gpt-oss-120b scores 79% in single mode but 12% as an agent. On 213 of the 270 questions it wrote tool calls in its own native format, calling a tool named `repo_browser.list_tables` that doesn't exist, and looped until it ran out of steps. Another 13 were blocked by Azure's content filter. The same pattern shows up with a 4B model on a laptop. On the original 60 questions, Qwen3.5-4B scored 20 strict. Repairing the JSON of answers it had right but malformed (usually one missing closing brace) lifts it to 27. [PR #8](https://github.com/amaisel/city-data-agent/pull/8) teaches the agent to read gpt-oss's format.
+**3. Small models fail at the interface before the reasoning.** gpt-oss-120b scores 79% in single mode but 12% as an agent. On 213 of the 270 questions it wrote tool calls in formats the agent doesn't read, mostly its own native one, often calling tools that don't exist (`repo_browser.list_tables` in half of them), and looped until it ran out of steps. Another 13 were blocked by Azure's content filter. The same pattern shows up with a 4B model on a laptop. On the original 60 questions, Qwen3.5-4B scored 20 strict. Repairing the JSON of answers it had right but malformed (usually one missing closing brace) lifts it to 27. [PR #8](https://github.com/amaisel/city-data-agent/pull/8) teaches the agent to read gpt-oss's format.
 
 **4. Stability tracks capability, and rewording matters more than re-asking.** Asked the same question three times, Sol gave the same grade on all 270. gpt-oss-120b changed its grade on 41. But a different wording moved even Sol: 6 of 90 groups got different grades across their three wordings. A single-wording benchmark overstates how reliable these models are.
 
 **5. The bigger set found bugs in my own questions.** When the best models all miss a question, the question is usually the problem, and with 270 groups those questions stood out:
 - *"Which borough had the largest increase in reported violations?"* Sol asked whether I meant NYPD violations or restaurant inspection violations, and Luna answered for restaurants. Both are fair readings, and the grader counted both as misses.
 - *"What was the median time to close rodent complaints?"* The reference kept only complaints closed after they were opened. The question never said so, and every model used all closed complaints.
-- *"Where were noise complaints most common, by borough?"* "By borough" reads as "break it down by borough", so models returned all five boroughs. This one wording cost each model 4 or 5 misses.
+- *"Where were noise complaints most common, by borough?"* "By borough" reads as "break it down by borough", so models returned all five boroughs. Wordings that end in "by borough" cost each model 4 or 5 misses in the rewording run.
 
 The 60 hand-written questions couldn't show any of this. Three of Sol's four misses are these questions, so fixing them would put it at about 99.6%.
 
