@@ -1,8 +1,3 @@
-Using CPython 3.14.4 interpreter at: /usr/bin/python3
-Creating virtual environment at: .venv
-   Building city-data-agent @ file:///home/azureuser/git/.worktrees/city-data-agent-ladder-regraded
-      Built city-data-agent @ file:///home/azureuser/git/.worktrees/city-data-agent-ladder-regraded
-Installed 3 packages in 15ms
 20261219-181808-llm_oss-single-r0.jsonl: 218 -> 218 passed
 20261219-183844-llm_luna-single-r0.jsonl: 255 -> 259 passed
   t08-rodent-2024-p0 miss -> pass
