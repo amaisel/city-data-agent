@@ -1,4 +1,13 @@
-from nyc_data_agent.tools import ToolCall, Tools, parse_tool_call, sql_from_text, to_final
+import pytest
+
+from nyc_data_agent.tools import (
+    ToolCall,
+    Tools,
+    parse_bare_answer,
+    parse_tool_call,
+    sql_from_text,
+    to_final,
+)
 
 
 def test_parses_the_tool_call_block():
@@ -78,3 +87,54 @@ def test_parses_gpt_oss_native_calls_without_a_to_name():
             '<|start|>assistant<|channel|>commentary to=functions.list_tables<|message|>{}<|call|>')
     assert parse_tool_call(text) == ToolCall("list_tables", {})
     assert parse_tool_call("Brooklyn had the most, according to=the data.") is None
+
+
+# Real replies from gpt-oss-120b's agent rerun (results/oss-rerun), where it finished with the
+# answer tool's arguments but no tool-call wrapper.
+OSS_BARE_ANSWER = (
+    '{\n  "kind": "answer",\n  "text": "There were 3,457,597 311 service requests created in 2024.",\n'
+    '  "sql": "SELECT COUNT(*) AS request_count FROM service_requests WHERE created_date >= '
+    "'2024-01-01' AND created_date < '2025-01-01';\"\n}"
+)
+OSS_BARE_DECLINE = (
+    '{\n  "kind": "decline",\n  "text": "I cannot answer the question because the available dataset '
+    "does not include a table with population numbers by borough for 2025, which is needed to "
+    'compute complaints per 1,000 residents."\n}'
+)
+OSS_ANSWER_TAG = (
+    '<answer>{"kind":"answer","text":"There are 8 distinct restaurants within 500 meters of Astoria Park.",'
+    '"sql":"SELECT COUNT(DISTINCT camis) AS restaurant_count FROM restaurant_inspections"}'
+)
+OSS_BROKEN_KEY = '{\n  "kind": "answer",\n  "text:": "There ref..."\n}'
+
+
+def test_bare_answer_from_real_gpt_oss_replies():
+    a = parse_bare_answer(OSS_BARE_ANSWER)
+    assert a.kind == "answer" and a.text.startswith("There were 3,457,597")
+    assert a.sql.startswith("SELECT COUNT(*) AS request_count FROM service_requests")
+    d = parse_bare_answer(OSS_BARE_DECLINE)
+    assert d.kind == "decline" and d.sql is None and "population" in d.text
+    t = parse_bare_answer(OSS_ANSWER_TAG)
+    assert t.kind == "answer" and t.sql.startswith("SELECT COUNT(DISTINCT camis)")
+    assert parse_bare_answer("```json\n" + OSS_BARE_ANSWER + "\n```").sql == a.sql
+    # These are not tool calls, which is why the agent couldn't read them before.
+    assert parse_tool_call(OSS_BARE_ANSWER) is None and parse_tool_call(OSS_BARE_DECLINE) is None
+
+
+@pytest.mark.parametrize("reply", [
+    OSS_BROKEN_KEY,  # a misspelled key, no content
+    '{"name": "answer", "arguments": {"kind": "answer", "text": "x", "sql": "SELECT 1"}}',  # a tool call
+    '{"name": "run_sql", "arguments": {"sql": "SELECT 1"}}',
+    '{"kind": "answer", "text": "x", "sql": "SELECT 1"',  # cut off
+    '{"kind": "answer", "text": "x"}',  # an answer with no SQL
+    '{"kind": "clarify", "text": ""}',  # nothing to ask
+    '{"kind": "summary", "text": "x", "sql": "SELECT 1"}',  # unknown kind
+    '{"kind": "answer", "text": "x", "sql": "SELECT 1", "rows": 3}',  # an extra key
+    '{"kind": "answer", "text": "x", "sql": 5}',  # sql of the wrong type
+    'Here is my answer: {"kind": "answer", "text": "x", "sql": "SELECT 1"}',  # prose around it
+    '{"kind": "answer", "text": "x", "sql": "SELECT 1"} and then more text',
+    '["answer", "x"]',
+    "",
+])
+def test_bare_answer_rejects_other_shapes(reply):
+    assert parse_bare_answer(reply) is None

@@ -20,7 +20,9 @@ from nyc_data_agent.models import Message, Model
 from nyc_data_agent.tools import (
     TOOL_SPECS,
     FinalAnswer,
+    ToolCall,
     Tools,
+    parse_bare_answer,
     parse_tool_call,
     sql_from_text,
     to_final,
@@ -164,6 +166,10 @@ class Agent:
             steps.append(step)
             messages.append(Message("assistant", completion.text))
             call = parse_tool_call(completion.text)
+            bare = parse_bare_answer(completion.text) if call is None else None
+            if bare is not None:
+                # The answer tool's arguments without the tool-call wrapper (gpt-oss does this).
+                call = ToolCall("answer", {"kind": bare.kind, "text": bare.text, "sql": bare.sql})
 
             if call is None:
                 sql = sql_from_text(completion.text)
