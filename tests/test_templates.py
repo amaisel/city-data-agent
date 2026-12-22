@@ -249,3 +249,59 @@ def test_agent_records_keep_replies_and_mark_bare_answers(db):
     assert rec["passed"] and rec["bare_answer"] and rec["replies"] == [bare]
     records, _, _ = run_eval(ScriptedModel([bare]), db, [q], mode="single")
     assert records[0]["bare_answer"] and "replies" not in records[0]
+
+
+def _answer(q) -> str:
+    return json.dumps({"name": "answer", "arguments": {"kind": "answer", "text": "t",
+                                                       "sql": " ".join(q.sql.split())}})
+
+
+def test_checkpoint_resumes_a_stopped_run(db, tmp_path):
+    qs = [q for q in load_questions(QUESTIONS) if q.id in ("q01", "q02", "q03")]
+    ckpt = tmp_path / "run.partial.jsonl"
+    # A run that stopped after the first question.
+    run_eval(ScriptedModel([_answer(qs[0])]), db, qs[:1], mode="single", checkpoint=ckpt,
+             question_set="set")
+    model = ScriptedModel([_answer(q) for q in qs[1:]])
+    records, summary, path = run_eval(model, db, qs, mode="single", out_dir=tmp_path,
+                                      checkpoint=ckpt, question_set="set")
+    assert len(model.calls) == 2  # only the two questions not yet asked
+    assert [r["id"] for r in records] == [q.id for q in qs] and summary["questions"] == 3
+    lines = [json.loads(x) for x in ckpt.read_text().splitlines()]
+    assert lines[0] == {"checkpoint": {"model": model.name, "mode": "single",
+                                       "question_set": "set", "run": 0}}
+    assert [x["id"] for x in lines[1:]] == [q.id for q in qs]
+    # The final file is the same as a run without a checkpoint.
+    assert [json.loads(x).get("id") for x in path.read_text().splitlines()][:3] == [q.id for q in qs]
+
+
+def test_checkpoint_drops_a_cut_off_last_line_and_refuses_another_config(db, tmp_path):
+    qs = [q for q in load_questions(QUESTIONS) if q.id in ("q01", "q02")]
+    ckpt = tmp_path / "run.partial.jsonl"
+    run_eval(ScriptedModel([_answer(qs[0])]), db, qs[:1], mode="single", checkpoint=ckpt)
+    with ckpt.open("a") as f:
+        f.write('{"id": "q02", "passed": tr')  # stopped mid-write
+    model = ScriptedModel([_answer(qs[1])])
+    records, _, _ = run_eval(model, db, qs, mode="single", checkpoint=ckpt)
+    assert len(model.calls) == 1 and [r["id"] for r in records] == ["q01", "q02"]
+    assert all(json.loads(x) for x in ckpt.read_text().splitlines())
+    with pytest.raises(ValueError, match="written for"):
+        run_eval(ScriptedModel([]), db, qs, mode="agent", checkpoint=ckpt)
+    with pytest.raises(ValueError, match="aren't in this run"):
+        run_eval(ScriptedModel([]), db, qs[1:], mode="single", checkpoint=ckpt)
+
+
+def test_checkpoint_asks_failed_questions_again_and_restarts_a_cut_off_header(db, tmp_path):
+    qs = [q for q in load_questions(QUESTIONS) if q.id in ("q01", "q02")]
+    ckpt = tmp_path / "run.partial.jsonl"
+    # q01 answered, q02's model call failed (the scripted model has no reply left for it).
+    run_eval(ScriptedModel([_answer(qs[0])]), db, qs, mode="single", checkpoint=ckpt)
+    model = ScriptedModel([_answer(qs[1])])
+    records, _, _ = run_eval(model, db, qs, mode="single", checkpoint=ckpt)
+    assert len(model.calls) == 1 and not records[1].get("error")
+    with pytest.raises(ValueError, match="written for"):
+        run_eval(ScriptedModel([]), db, qs, mode="single", checkpoint=ckpt, run=1)
+    ckpt.write_text('{"checkpoint": {"model": "scr')
+    model = ScriptedModel([_answer(q) for q in qs])
+    run_eval(model, db, qs, mode="single", checkpoint=ckpt)
+    assert len(model.calls) == 2 and json.loads(ckpt.read_text().splitlines()[0])["checkpoint"]

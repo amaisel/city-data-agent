@@ -173,10 +173,32 @@ def run_eval(
     on_record: Callable[[dict[str, Any]], None] | None = None,
     run: int = 0,
     question_set: str = "",
+    checkpoint: Path | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, Any], Path | None]:
+    """Ask every question and grade it; write the records and a summary to out_dir.
+
+    With a checkpoint file, each record is appended there as soon as it is graded, and
+    questions already in it are not asked again, so a stopped run picks up where it left off.
+    """
     agent = Agent(model, db, mode=mode)
+    questions = list(questions)
+    done = _read_checkpoint(checkpoint, model.name, mode, question_set,
+                            [q.id for q in questions], run)
+    ckpt = None
+    if checkpoint is not None:
+        checkpoint.parent.mkdir(parents=True, exist_ok=True)
+        new_file = not checkpoint.exists() or not checkpoint.read_text().strip()
+        ckpt = checkpoint.open("a")
+        if new_file:
+            header = {"checkpoint": {"model": model.name, "mode": mode,
+                                     "question_set": question_set, "run": run}}
+            ckpt.write(json.dumps(header) + "\n")
+            ckpt.flush()
     records = []
     for q in questions:
+        if q.id in done:
+            records.append(done[q.id])
+            continue
         try:
             result = agent.ask(q.question)
             g = grade(q, result, db)
@@ -191,8 +213,13 @@ def run_eval(
                    "usage_complete": False, "repaired_passed": False, "repaired": False, "error": True}
         rec["run"] = run
         records.append(rec)
+        if ckpt is not None:
+            ckpt.write(json.dumps(rec, default=str) + "\n")
+            ckpt.flush()
         if on_record:
             on_record(rec)
+    if ckpt is not None:
+        ckpt.close()
     summary = summarize(records, model=model.name, mode=mode)
     summary["run"] = run
     summary["question_set"] = question_set
@@ -207,6 +234,52 @@ def run_eval(
                 f.write(json.dumps(rec, default=str) + "\n")
             f.write(json.dumps({"summary": summary}, default=str) + "\n")
     return records, summary, path
+
+
+def _read_checkpoint(path: Path | None, model: str, mode: str, question_set: str,
+                     ids: list[str], run: int = 0) -> dict[str, dict[str, Any]]:
+    """Records already graded in a checkpoint file, by question id.
+
+    Refuses a checkpoint written for another model, mode, question set or run, or one
+    holding questions that aren't in this run. A last line cut off mid-write is dropped.
+    Questions whose model call failed are left out, so a resume asks them again.
+    """
+    if path is None or not path.exists():
+        return {}
+    lines = path.read_text().splitlines()
+    if not any(line.strip() for line in lines):
+        return {}
+    out: dict[str, dict[str, Any]] = {}
+    header = None
+    for i, line in enumerate(lines):
+        if not line.strip():
+            continue
+        try:
+            obj = json.loads(line)
+        except json.JSONDecodeError:
+            if i == len(lines) - 1:
+                break  # cut off by a stop mid-write; that question is asked again
+            raise ValueError(f"{path}: line {i + 1} is not JSON") from None
+        if "checkpoint" in obj:
+            header = obj["checkpoint"]
+        elif "id" in obj:
+            out[obj["id"]] = obj
+    if header is None and not out:
+        path.write_text("")  # only a header cut off mid-write: start the file again
+        return {}
+    want = {"model": model, "mode": mode, "question_set": question_set, "run": run}
+    if header is None or {k: header.get(k) for k in want} != want:
+        raise ValueError(f"{path} was written for {header}, not {want}")
+    extra = set(out) - set(ids)
+    if extra:
+        raise ValueError(f"{path} has {len(extra)} questions that aren't in this run")
+    if lines and lines[-1].strip():
+        try:
+            json.loads(lines[-1])
+        except json.JSONDecodeError:
+            # Drop the partial line so the next append starts on a fresh line.
+            path.write_text("\n".join(lines[:-1]) + "\n")
+    return {i: r for i, r in out.items() if not r.get("error")}
 
 
 def summarize(records: list[dict[str, Any]], model: str, mode: str) -> dict[str, Any]:
