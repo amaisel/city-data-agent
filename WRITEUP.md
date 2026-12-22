@@ -26,7 +26,7 @@ Four Azure models through the `llm` CLI. Single mode was run three times on one 
 | gpt-oss-120b | 79.1% (74.7 to 83.2) | 12.2% | 41 of 270 | 66 of 90 | $0.0007 | 3.9 / 31.7 |
 | GPT-6 Luna | 95.2% (92.8 to 97.2) | 92.6% | 18 of 270 | 80 of 90 | $0.0004 | 4.6 / 27.5 |
 | GPT-6.1 Terra | 97.9% (96.3 to 99.1) | 96.3% | 8 of 270 | 81 of 90 | $0.0037 | 5.1 / 19.3 |
-| GPT-6.1 Sol | 98.5% (97.0 to 99.6) | 98.9% | 0 of 270 | 84 of 90 | $0.0069 | 4.4 / 15.0 |
+| GPT-6.2 Sol | 98.5% (97.0 to 99.6) | 98.9% | 0 of 270 | 84 of 90 | $0.0069 | 4.4 / 15.0 |
 
 ## What I found
 

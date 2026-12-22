@@ -19,7 +19,7 @@ First version, now run once on the real data.
 - **Works, tested:** the data loader, the read-only query layer, the agent loop in all three modes, both model backends' plumbing, the grader, the eval runner, the report and the web page. The tests build a small made-up database through the real load path and drive the agent with scripted models (116 tests, run in CI).
 - **Loaded for real:** the first full load (December 2026) built 10.9 million 311 requests, 1.6 million NYPD complaints, 295,000 restaurant inspection rows, 684,000 street trees and 177 ZIP areas.
 - **First model results:** GPT-6.1 Terra has run all 60 questions in all three modes. See [Results](#results).
-- **Larger eval:** gpt-oss-120b, GPT-6 Luna, GPT-6.1 Terra and Sol on the 270 templated question groups, with repeats and rewordings. See the [write-up](WRITEUP.md).
+- **Larger eval:** gpt-oss-120b, GPT-6 Luna, GPT-6.1 Terra and GPT-6.2 Sol on the 270 templated question groups, with repeats and rewordings. See the [write-up](WRITEUP.md).
 - **Local model:** Qwen3.5-4B on a MacBook Air has run `single` mode on the 60 questions (20/60, 27/60 with format repair).
 - **Still to do:** a person still has to check the reference answers on the real data (`nyc-agent eval refs`).
 
