@@ -4,6 +4,8 @@ Run on 2026-12-19 and 2026-12-20. This compares four models on the same question
 
 Raw results are in `results/ladder/` (one `.jsonl` per run). `stats.md` and `stats-by-level.md` are the full output of `eval stats --compare`. `run.sh` is the script that ran the ladder.
 
+*Update, 2026-12-22: the scores on this page are the original grades. After three question fixes, every stored answer was graded again (no model calls), and gpt-oss-120b's agent run was replaced by a rerun with the native-format parser from PR #8. The regraded results and statistics are in `results/ladder-regraded/`, and the current numbers are in the [write-up](../WRITEUP.md).*
+
 ## What ran
 
 All runs used `evals/templates.toml` (270 question groups, three wordings each) on the full NYC data, one run at a time.
