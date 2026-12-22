@@ -34,7 +34,7 @@ Four Azure models through the `llm` CLI. Single mode was run three times on one 
 
 **2. The cheap model is the value pick, except on rates.** Luna is within 3.3 points of Sol at about an eighteenth of the cost per correct answer. Most of the gap is one skill: "per 1,000 residents" questions, where Luna scores 69% against Sol's 100%. Most of those misses come from one join: its queries join the 311 and NYPD tables, which spell boroughs in capitals, straight to the population table, which uses title case, so boroughs silently drop out of the ranking. Sol adds `upper()`. The schema comments say how each table spells boroughs, so the next experiment is a one-line hint where the join happens.
 
-**3. Small models fail at the interface before the reasoning.** gpt-oss-120b scores 79% in single mode but 12% as an agent. On 213 of the 270 questions it wrote tool calls in formats the agent doesn't read, mostly its own native one, often calling tools that don't exist (`repo_browser.list_tables` in half of them), and looped until it ran out of steps. Another 13 were blocked by Azure's content filter. The same pattern shows up with a 4B model on a laptop. On the original 60 questions, Qwen3.5-4B scored 20 strict. Repairing the JSON of answers it had right but malformed (usually one missing closing brace) lifts it to 27. [PR #8](https://github.com/amaisel/city-data-agent/pull/8) teaches the agent to read gpt-oss's format.
+**3. Small models fail at the interface before the reasoning.** gpt-oss-120b scores 79% in single mode but 12% as an agent. On 213 of the 270 questions it looped until it ran out of steps. In 118 of those, none of its replies was a tool call the agent could read: it wrote calls in its own native format, often to tools that don't exist (a `repo_browser` tool in 80 of them). In the other 95, the agent read at least one call, but gpt-oss still never gave an answer. Another 13 were blocked by Azure's content filter. The same pattern shows up with a 4B model on a laptop. On the original 60 questions, Qwen3.5-4B scored 20 strict. Repairing the JSON of answers it had right but malformed (usually one missing closing brace) lifts it to 27. [PR #8](https://github.com/amaisel/city-data-agent/pull/8), now merged, teaches the agent to read gpt-oss's native format, and a rerun with it is next.
 
 **4. Stability tracks capability, and wording matters.** Asked the same question three times, Sol gave the same grade on all 270. gpt-oss-120b changed its grade on 41. But a different wording moved even Sol: 6 of 90 groups got different grades across their three wordings. All six involve the "by borough" wordings in finding 5 (as do 6 of Terra's 9 and 5 of Luna's 10), so for the best models the rewording effect is mostly one ambiguous phrasing. A single-wording benchmark can't see that at all.
 
@@ -55,7 +55,7 @@ The 60 hand-written questions couldn't show any of this. Three of Sol's four mis
 
 ## Next
 
-1. Merge PR #8, rerun gpt-oss-120b in agent mode, and report the before and after.
+1. Rerun gpt-oss-120b in agent mode with PR #8, and report the before and after.
 2. Fix the three question bugs and regrade. Every result keeps its SQL, so no model calls are needed.
 3. Run Qwen3.5-4B (and a 9B) on the 270 groups, with strict and format-repaired scores.
 4. Test a borough-spelling hint on Luna and gpt-oss-120b for per-capita questions.
