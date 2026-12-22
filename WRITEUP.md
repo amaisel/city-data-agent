@@ -1,6 +1,6 @@
 # Does a SQL agent need to explore? 5,400 graded answers on New York City open data
 
-*A short write-up of city-data-agent, December 2026. Setup and commands are in the [README](README.md). Raw results and statistics are in [`results/ladder/`](results/ladder).*
+*A short write-up of city-data-agent, December 2026. Setup and commands are in the [README](README.md). Raw results are in [`results/ladder/`](results/ladder). The numbers below come from the regraded copies and statistics in [`results/ladder-regraded/`](results/ladder-regraded), and the gpt-oss-120b agent rerun is in [`results/oss-rerun/`](results/oss-rerun).*
 
 ## The question
 
@@ -19,46 +19,65 @@ Text-to-SQL agents are usually shown with a frontier model and a tidy schema. I 
 
 ## Results
 
-Four Azure models through the `llm` CLI. Single mode was run three times on one wording of all 270 groups, agent mode once, and all three wordings of a random 90 groups once. That is 5,400 graded answers, for about $18.
+Four Azure models through the `llm` CLI. Single mode was run three times on one wording of all 270 groups, agent mode once, and all three wordings of a random 90 groups once. That is 5,400 graded answers, for at least $18 (the recorded cost; some agent-mode calls have no token counts). gpt-oss-120b's agent run is a rerun from December 22, after [PR #8](https://github.com/amaisel/city-data-agent/pull/8) taught the agent to read its native tool-call format; the first run is in finding 3.
 
-| Model | Single mode, 3 runs (95% CI) | Agent mode, 1 run (95% CI) | Grade changed between runs | All 3 wordings agreed | Cost per correct answer | Seconds per question, single / agent |
+Every answer was then graded again against the three fixed questions in finding 5. Every result keeps its SQL, so no model was called. The regrade turned 71 misses into passes and no passes into misses.
+
+| Model | Single mode, 3 runs (95% CI) | Agent mode, 1 run (95% CI) | Grade changed between runs | All 3 wordings agreed | Cost per correct answer, single mode | Seconds per question, single / agent |
 |---|---|---|---|---|---|---|
-| gpt-oss-120b | 79.1% (74.7 to 83.2) | 12.2% (8.5 to 16.3) | 41 of 270 | 66 of 90 | $0.0007 | 3.9 / 31.7 |
-| GPT-6 Luna | 95.2% (92.8 to 97.2) | 92.6% (89.6 to 95.6) | 18 of 270 | 80 of 90 | $0.0004 | 4.6 / 27.5 |
-| GPT-6.1 Terra | 97.9% (96.3 to 99.1) | 96.3% (93.7 to 98.1) | 8 of 270 | 81 of 90 | $0.0037 | 5.1 / 19.3 |
-| GPT-6.2 Sol | 98.5% (97.0 to 99.6) | 98.9% (97.4 to 100.0) | 0 of 270 | 84 of 90 | $0.0069 | 4.4 / 15.0 |
+| gpt-oss-120b | 79.1% (74.7 to 83.2) | 47.4% (41.5 to 53.3) | 41 of 270 | 67 of 90 | $0.0007 | 3.9 / 31.7 |
+| GPT-6 Luna | 96.4% (94.6 to 97.9) | 93.3% (90.4 to 96.3) | 20 of 270 | 84 of 90 | $0.0004 | 4.6 / 27.5 |
+| GPT-6.1 Terra | 99.4% (98.8 to 99.9) | 97.8% (95.9 to 99.3) | 5 of 270 | 87 of 90 | $0.0037 | 5.1 / 19.3 |
+| GPT-6.2 Sol | 99.6% (98.9 to 100.0) | 100.0% (270 of 270) | 0 of 270 | 90 of 90 | $0.0068 | 4.4 / 15.0 |
+
+A bootstrap can't give an interval for 270 of 270; the exact 95% interval for Sol's agent run is 98.6 to 100%, ignoring that related questions pass and fail together.
+
+Agent mode can fail without giving a wrong answer, so its misses are split by cause (one run each):
+
+| Model | Wrong answer, or asked or declined when it shouldn't | Ran out of steps (10) | Model call timed out (300 s) | Blocked by Azure's content filter |
+|---|---|---|---|---|
+| gpt-oss-120b | 32 | 103 | 0 | 7 |
+| GPT-6 Luna | 6 | 2 | 10 | 0 |
+| GPT-6.1 Terra | 3 | 0 | 3 | 0 |
+| GPT-6.2 Sol | 0 | 0 | 0 | 0 |
+
+In single mode no call timed out or was blocked. Every single-mode miss was a wrong answer (or asked or declined when it shouldn't), apart from replies that held no answer the agent could read: 12 from gpt-oss-120b (9 in the three repeat runs, 3 in the rewording run) and 1 from Luna.
 
 ## What I found
 
-**1. Exploring didn't pay for itself.** No model did significantly better in agent mode. Luna scored 2.6 points lower in agent mode (95% CI -0.6 to +5.8, single minus agent), which this sample can't tell apart from noise. Counting single mode by its majority grade over three runs, single mode got 16 right that agent mode missed, and agent mode got 5 that single mode missed (exact McNemar p = 0.03), but a three-run majority against one agent run favours single mode; compared run for run, p is 0.09 to 0.42. And half of Luna's 20 agent-mode misses were model calls that timed out after 300 seconds, not wrong answers. Leaving those 10 questions out of both modes, Luna scores 96.2% in agent mode and 95.3% in single mode, and the split is 6 to 5. Sol gained one question. Agent mode took 3 to 8 times as long per question, and for Sol, the one agent run with complete token counts, it cost 1.5 times as much. On these questions, with a good schema in the prompt, one well-written query did as well as a conversation. Most of the set is one-table or one-join questions that the top models nearly all get right, so it can't show whether exploring helps on harder ones.
+**1. Exploring didn't pay for itself.** No model did meaningfully better in agent mode, and for Luna and Terra much of the gap in single mode's favour is timeouts, which are a real cost of exploring. Luna scored 3.1 points lower in agent mode (95% CI +0.1 to +6.0, single minus agent; resampling whole templates, -0.0 to +6.5). Counting single mode by its majority grade over three runs, single mode got 16 right that agent mode missed, and agent mode got 3 that single mode missed (exact McNemar p = 0.004), but a three-run majority against one agent run favours single mode; compared run for run, p is 0.05 to 0.21. Ten of Luna's 18 agent-mode misses were model calls that timed out, not wrong answers. As a sensitivity check (it drops questions by how agent mode did on them, so it favours agent mode), leaving those 10 questions out of both modes, Luna scores 96.9% in agent mode and 96.5% in single mode, and by majority grade single mode got 6 right that agent mode missed and agent mode 3 that single mode missed (p = 0.51). Terra shows the same shape on a smaller scale: 1.6 points lower in agent mode (-0.0 to +3.6; majority split 6 to 0, p = 0.03; run for run, p = 0.13 to 0.29), and 3 of its 6 agent misses were timeouts; without those questions the split is 3 to 0 (p = 0.25). Sol answered all 270 correctly in agent mode and missed one question in every single-mode run. The question fixes in finding 5 raised Luna's single mode more than its agent mode, which widened its gap from 2.6 to 3.1 points (p from 0.03 to 0.004), so this comparison leans on fixes chosen after seeing the results. Agent mode took 3 to 8 times as long per question, and for Sol, the one agent run with complete token counts, it cost 1.5 times as much. On these questions, with a good schema in the prompt, one well-written query did as well as a conversation. Most of the set is one-table or one-join questions that the top models nearly all get right, so it can't show whether exploring helps on harder ones.
 
-**2. The cheap model is the value pick, except on rates.** Luna is 3.3 points behind Sol (95% CI 1.7 to 5.2) at about an eighteenth of the cost per correct answer. Most of the gap is one skill: "per 1,000 residents" questions, where Luna scores 69% against Sol's 100% (18 question groups from three templates, three runs each). Most of those misses come from one join: its queries join the 311 and NYPD tables, which spell boroughs in capitals, straight to the population table, which uses title case, so boroughs silently drop out of the ranking. Sol adds `upper()`. The schema comments say how each table spells boroughs, so the next experiment is a one-line hint where the join happens.
+**2. The cheap model is the value pick, except on rates.** Luna is 3.2 points behind Sol (95% CI 1.9 to 4.8, though by majority grade the split is only 0 to 4, p = 0.13) at about an eighteenth of the cost per correct answer. Half of the gap (13 of Luna's 26 extra misses over three runs) is one skill: "per 1,000 residents" questions, where Luna scores 76% against Sol's 100% (18 question groups from three templates, three runs each). Nine of its 13 misses there come from one join (eight return a wrong or empty ranking, one query fails): its queries join the 311 and NYPD tables, which spell boroughs in capitals, straight to the population table, which uses title case, so boroughs silently drop out of the ranking or come back with zero counts. Two more read "violations" as restaurant violations (still graded as misses, since the fix only accepts asking which kind), and two listed every borough. Sol adds `upper()`. The schema comments say how each table spells boroughs, so the next experiment is a one-line hint where the join happens.
 
-**3. Small models fail at the interface before the reasoning.** gpt-oss-120b scores 79% in single mode but 12% as an agent. On 213 of the 270 questions it looped until it ran out of steps. In 118 of those, none of its replies was a tool call the agent could read: it wrote calls in its own native format, often to tools that don't exist (a `repo_browser` tool in 80 of them). In the other 95, the agent read at least one call, but gpt-oss still never gave an answer. Another 13 were blocked by Azure's content filter. The same pattern shows up with a 4B model on a laptop. On the original 60 questions, Qwen3.5-4B scored 20 strict. Repairing the JSON of answers it had right but malformed (usually one missing closing brace) lifts it to 27. [PR #8](https://github.com/amaisel/city-data-agent/pull/8), now merged, teaches the agent to read gpt-oss's native format, and a rerun with it is next.
+**3. Small models fail at the interface before the reasoning.** gpt-oss-120b scores 79% in single mode. Its first agent run scored 12%: on 213 of the 270 questions it looped until it ran out of steps, often writing tool calls in its own native format, which the agent couldn't read, or calling tools that don't exist. [PR #8](https://github.com/amaisel/city-data-agent/pull/8) taught the agent to read that format, and a rerun scored 47.4% (95% CI 41.5 to 53.3) after the question fixes, or 127 of 270 against the first run's 33 on the same original grading. Both are single runs three days apart, so some of that change is run-to-run noise, but the rerun passed 108 questions the first run missed and missed 14 it passed, both as originally graded (exact McNemar p < 0.001). It is still 31.7 points below its own single mode (24.6 to 39.0). Of its 142 misses, 103 ran out of steps, and most of those are still the interface: in 76 of them it wrote a final answer the agent couldn't read, as bare JSON instead of an answer call, and in 15 it only called a tool that doesn't exist (`exec`). In others it also called `open_file` and `run_code` alongside the real tools. So 47.4% likely understates what the model can do here, and part of the gap behind single mode is the agent's parser. Seven calls were blocked by Azure's content filter, against 13 in the first run, and 32 were wrong answers. The same pattern shows up with a 4B model on a laptop. On the original 60 questions, Qwen3.5-4B scored 20 strict. Repairing the JSON of answers it had right but malformed (usually one missing closing brace) lifts it to 27.
 
-**4. Stability tracked capability in these four models, and wording matters.** Asked the same question three times, Sol gave the same grade on all 270. gpt-oss-120b changed its grade on 41. But a different wording moved even Sol: 6 of 90 groups got different grades across their three wordings. All six involve the "by borough" wordings in finding 5 (as do 6 of Terra's 9 and 5 of Luna's 10), so for the best models the rewording effect is mostly one ambiguous phrasing. A single-wording benchmark can't see that at all.
+**4. Stability tracked capability in these four models, and wording matters.** Asked the same question three times, Sol gave the same grade on all 270. gpt-oss-120b changed its grade on 41. A different wording moved every model but Sol: across three wordings, Terra disagreed with itself on 3 of 90 groups, Luna on 6 and gpt-oss-120b on 23. Before the question fixes in finding 5, Sol disagreed on 6 groups: four through the ambiguous "by borough" wordings and two through the "violations" ambiguity. So a single wording of a flawed question can move even the best model. A single-wording benchmark can't see that at all.
 
-**5. The bigger set found bugs in my own questions.** When the best models all miss a question, the question is usually the problem, and with 270 groups those questions stood out:
+**5. The bigger set found bugs in my own questions, and fixing them helps the GPT-6 models, gpt-oss-120b barely.** When the best models all miss a question, the question is usually the problem, and with 270 groups those questions stood out:
 - *"Which borough had the largest increase in reported violations?"* Sol asked whether I meant NYPD violations or restaurant inspection violations, and Luna answered for restaurants. Both are fair readings, and the grader counted both as misses.
 - *"What was the median time to close rodent complaints?"* The reference kept only complaints closed strictly after they were opened, which quietly drops ones closed the moment they were opened. The question never said so. Sol and most Terra runs kept closures at or after opening, the other models kept every closed complaint, and none matched the reference.
 - *"Where were noise complaints most common, by borough?"* "By borough" reads as "break it down by borough", so models returned all five boroughs. Six wordings in the rewording run end this way, and each model returned every borough on 4 or 5 of them.
 
-The 60 hand-written questions couldn't show any of this. Three of Sol's four misses are these questions, so fixing them would put it at about 99.6%.
+The fixes: "violations" questions now also accept asking which kind; the reference keeps complaints closed the moment they were opened; and the "by borough" wordings also accept a ranked list whose first row is the answer. Regrading moved Sol from 98.5% to 99.6% in single mode and from 98.9% to 100% in agent mode, and Terra from 97.9% to 99.4%. The 60 hand-written questions couldn't show any of this.
+
+I chose these fixes after seeing which questions the best models missed in these same runs, so the regrade isn't an independent test: it lifts the models whose misses pointed at the bugs (in the three single-mode runs Luna, Terra and Sol each gained about 1 to 1.5 points and gpt-oss-120b none; in the rewording run, where the "by borough" wordings sit, Sol went from 96.3% to 100%, Terra from 95.2% to 98.9%, Luna from 93.0% to 95.6% and gpt-oss-120b from 71.1% to 72.2%). Read the regraded scores as "after fixing three known question bugs", not as a clean measurement. Sol's one remaining miss (a rodent question where its query returns no rows, in all three runs) hasn't been checked yet.
 
 ## Limits
 
-- Thirteen agent-mode calls (10 Luna, 3 Terra) timed out after 300 seconds and count as misses in the results table.
+- Thirteen agent-mode calls (10 Luna, 3 Terra) timed out after 300 seconds, and seven gpt-oss-120b calls were blocked by Azure's content filter. All count as misses in the results table. The second table separates them from wrong answers.
+- I saw the gpt-oss-120b rerun's score and the regraded scores before writing this version. Beyond the measures in the first version, these were added after seeing them: the split of misses by cause, Terra's paired tests, the causes of Luna's per-capita misses, the rerun-versus-first-run comparison and the breakdown of its step-limit misses, the exact interval for Sol's agent run, the template-resampled range for Luna's gap behind Sol, the counts of unpriced questions, the single-mode no-answer counts, the split of Sol's original wording disagreements, and every before-and-after-regrade comparison (Luna's agent-mode gap and its p-value, the single-mode gains, and the rewording-run scores).
 - Agent mode ran once per model, so its intervals are wider than single mode's, and comparing one agent run with single mode's three-run majority favours single mode.
-- The 270 groups come from 44 templates, and groups from one template tend to pass or miss together. Resampling templates instead of groups widens the intervals somewhat (Luna's single-minus-agent gap becomes -1.1 to +6.3).
-- Most templates are one-table or one-join questions. Even the hardest skills top out near 90 to 100% for the best models, so the set can't separate Terra from Sol (a gap of 0.6 points, p = 1).
-- Token counts were missing for some calls in three agent runs, so those runs have no recorded cost.
-- A person hasn't checked the reference answers yet, so a few passes and misses may still change (finding 5 shows some will).
+- The 270 groups come from 44 templates, and groups from one template tend to pass or miss together. Resampling templates instead of groups widens the intervals somewhat (Luna's single-minus-agent gap becomes -0.0 to +6.5, and its gap behind Sol 0.9 to 6.1 points).
+- Most templates are one-table or one-join questions. Even the hardest skills top out near 90 to 100% for the best models, so the set can't separate Terra from Sol (a gap of 0.2 points, p = 1).
+- Token counts were missing for some calls in three agent runs (12 Luna questions, 4 Terra, 8 gpt-oss-120b), so their costs are lower bounds.
+- A person hasn't checked the reference answers yet, so a few passes and misses may still change (finding 5 shows some did).
 - The Qwen numbers are from the earlier 60-question run. The 4B model hasn't run the 270-group set yet, because that needs hours on a Mac.
 
 ## Next
 
-1. Rerun gpt-oss-120b in agent mode with PR #8, and report the before and after.
-2. Fix the three question bugs and regrade. Every result keeps its SQL, so no model calls are needed.
-3. Run Qwen3.5-4B (and a 9B) on the 270 groups, with strict and format-repaired scores.
-4. Test a borough-spelling hint on Luna and gpt-oss-120b for per-capita questions.
-5. Add harder questions (multi-step, window functions, ambiguous dates) so the top models separate.
+1. Run Qwen3.5-4B (and a 9B) on the 270 groups, with strict and format-repaired scores.
+2. Have the agent accept a bare-JSON final answer from gpt-oss-120b, and rerun it.
+3. Test a borough-spelling hint on Luna and gpt-oss-120b for per-capita questions.
+4. Run agent mode more than once per model, with a longer timeout, so its intervals narrow.
+5. Have a person check the reference answers, starting with Sol's remaining miss.
+6. Add harder questions (multi-step, window functions, ambiguous dates) so the top models separate.
