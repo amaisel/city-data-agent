@@ -49,6 +49,8 @@ def load_questions(path: str | Path, phrasings: int | None = None) -> list[Quest
             skill=q.get("skill", ""),
             group=q.get("group", ""),
             phrasing=int(q.get("phrasing", 0)),
+            also_accept=tuple(q.get("also_accept", ())),
+            ranked_ok=bool(q.get("ranked_ok", False)),
         )
         if question.id in seen:
             raise ValueError(f"duplicate question id {question.id}")
@@ -78,8 +80,10 @@ def expand_templates(
         wordings = t["phrasings"][:phrasings] if phrasings else t["phrasings"]
         for combo in itertools.product(*(sets[n] for n in names)):
             values: dict[str, str] = {}
+            also_accept = list(t.get("also_accept", []))
             for row in combo:
-                values.update({k: str(v) for k, v in row.items()})
+                values.update({k: str(v) for k, v in row.items() if not k.startswith("_")})
+                also_accept += row.get("_also_accept", [])
             group = "-".join([t["id"]] + [_slug(next(iter(row.values()))) for row in combo])
             for i, wording in enumerate(wordings):
                 try:
@@ -95,6 +99,9 @@ def expand_templates(
                         "ordered": t.get("ordered", False),
                         "rel_tol": t.get("rel_tol", 1e-4),
                         "note": t.get("note", "").format(**values),
+                        # A wording that already names the NYPD or police isn't ambiguous.
+                        "also_accept": [] if re.search(r"NYPD|police", wording) else also_accept,
+                        "ranked_ok": i in t.get("ranked_ok_phrasings", []),
                     })
                 except KeyError as e:
                     raise ValueError(f"{t['id']}: placeholder {e} has no value") from e
