@@ -1,0 +1,700 @@
+## q01 (level 1) How many 311 service requests were created in 2025?
+SELECT count(*) AS requests
+FROM service_requests
+WHERE created_date >= '2025-01-01' AND created_date < '2026-01-01'
+requests
+--------
+3655760 
+(1 row)
+
+## q02 (level 1) What were the five most common 311 complaint types in 2025, most common first?
+SELECT complaint_type
+FROM service_requests
+WHERE created_date >= '2025-01-01' AND created_date < '2026-01-01'
+GROUP BY complaint_type
+ORDER BY count(*) DESC
+LIMIT 5
+complaint_type         
+-----------------------
+Illegal Parking        
+Noise - Residential    
+HEAT/HOT WATER         
+Noise - Street/Sidewalk
+Blocked Driveway       
+(5 rows)
+
+## q03 (level 1) Which borough had the most 311 noise complaints in 2025?
+Note: Noise means every complaint type that starts with 'Noise' (Residential, Street/Sidewalk, Commercial, Vehicle, Helicopter...).
+SELECT borough
+FROM service_requests
+WHERE created_date >= '2025-01-01' AND created_date < '2026-01-01'
+  AND complaint_type ILIKE 'noise%'
+  AND borough <> 'UNSPECIFIED'
+GROUP BY borough
+ORDER BY count(*) DESC
+LIMIT 1
+borough
+-------
+BRONX  
+(1 row)
+
+## q04 (level 1) What was the average restaurant inspection score in 2025? Count each inspection once, not once per violation.
+Note: An inspection is one restaurant, date and inspection type; score repeats on each violation row. Inspections without a score are left out.
+SELECT avg(score) AS avg_score
+FROM (
+    SELECT DISTINCT camis, inspection_date, inspection_type, score
+    FROM restaurant_inspections
+    WHERE inspection_date >= '2025-01-01' AND inspection_date < '2026-01-01'
+      AND score IS NOT NULL
+)
+avg_score
+---------
+17.9732  
+(1 row)
+
+## q05 (level 1) What is the most common species among living street trees?
+SELECT spc_common
+FROM street_trees
+WHERE status = 'Alive'
+GROUP BY spc_common
+ORDER BY count(*) DESC
+LIMIT 1
+spc_common      
+----------------
+London planetree
+(1 row)
+
+## q06 (level 1) How many living street trees are there in Queens?
+SELECT count(*) AS trees
+FROM street_trees
+WHERE status = 'Alive' AND borough = 'Queens'
+trees 
+------
+237974
+(1 row)
+
+## q07 (level 1) How many felony complaints were reported to the NYPD in 2025?
+Note: Uses the report date (rpt_dt), since the question says reported.
+SELECT count(*) AS felonies
+FROM nypd_complaints
+WHERE law_cat_cd = 'FELONY'
+  AND rpt_dt >= '2025-01-01' AND rpt_dt < '2026-01-01'
+felonies
+--------
+188142  
+(1 row)
+
+## q08 (level 1) Which cuisine has the most restaurants in the inspection data?
+Note: Counts distinct restaurants (camis), not inspection rows.
+SELECT cuisine_description
+FROM restaurant_inspections
+WHERE cuisine_description IS NOT NULL
+GROUP BY cuisine_description
+ORDER BY count(DISTINCT camis) DESC
+LIMIT 1
+cuisine_description
+-------------------
+American           
+(1 row)
+
+## q09 (level 2) Among ZIP code areas with at least 10,000 residents, which had the most 311 rodent complaints per 1,000 residents in 2025?
+Note: Rodent is the complaint type 'Rodent'. Incident ZIPs map to areas through zip_lookup.
+SELECT a.modzcta
+FROM service_requests s
+JOIN zip_lookup l ON l.zip = s.incident_zip
+JOIN zip_areas a ON a.modzcta = l.modzcta
+WHERE s.complaint_type = 'Rodent'
+  AND s.created_date >= '2025-01-01' AND s.created_date < '2026-01-01'
+  AND a.pop_est >= 10000
+GROUP BY a.modzcta, a.pop_est
+ORDER BY count(*) * 1000.0 / a.pop_est DESC
+LIMIT 1
+modzcta
+-------
+10035  
+(1 row)
+
+## q10 (level 2) Which borough has the most living street trees per resident?
+Note: Residents are summed from zip_areas by borough; the tree census and the population estimate are from different years.
+WITH trees AS (
+    SELECT borough, count(*) AS n FROM street_trees WHERE status = 'Alive' GROUP BY borough
+), people AS (
+    SELECT borough, sum(pop_est) AS pop FROM zip_areas GROUP BY borough
+)
+SELECT t.borough
+FROM trees t JOIN people p USING (borough)
+ORDER BY t.n * 1.0 / p.pop DESC
+LIMIT 1
+borough      
+-------------
+Staten Island
+(1 row)
+
+## q11 (level 2) How many living street trees are within 500 meters of Times Square (latitude 40.7580, longitude -73.9855)?
+Note: Great-circle distance. A flat-earth approximation gives nearly the same count, hence the 3% tolerance.
+SELECT count(*) AS trees
+FROM street_trees
+WHERE status = 'Alive'
+  AND 2 * 6371000 * asin(sqrt(
+        pow(sin(radians(latitude - 40.7580) / 2), 2)
+        + cos(radians(40.7580)) * cos(radians(latitude))
+          * pow(sin(radians(longitude + 73.9855) / 2), 2)
+      )) <= 500
+trees
+-----
+291  
+(1 row)
+
+## q12 (level 2) Among ZIP code areas with at least 10,000 residents, which had the most distinct restaurants inspected in 2025 per 1,000 residents?
+SELECT a.modzcta
+FROM restaurant_inspections r
+JOIN zip_lookup l ON l.zip = r.zipcode
+JOIN zip_areas a ON a.modzcta = l.modzcta
+WHERE r.inspection_date >= '2025-01-01' AND r.inspection_date < '2026-01-01'
+  AND a.pop_est >= 10000
+GROUP BY a.modzcta, a.pop_est
+ORDER BY count(DISTINCT r.camis) * 1000.0 / a.pop_est DESC
+LIMIT 1
+modzcta
+-------
+10001  
+(1 row)
+
+## q13 (level 2) List the three Brooklyn ZIP code areas with the most living street trees per 1,000 residents, highest first, among areas with at least 10,000 residents.
+SELECT a.modzcta
+FROM street_trees t
+JOIN zip_lookup l ON l.zip = t.zipcode
+JOIN zip_areas a ON a.modzcta = l.modzcta
+WHERE t.status = 'Alive' AND a.borough = 'Brooklyn' AND a.pop_est >= 10000
+GROUP BY a.modzcta, a.pop_est
+ORDER BY count(*) * 1000.0 / a.pop_est DESC
+LIMIT 3
+modzcta
+-------
+11234  
+11222  
+11231  
+(3 rows)
+
+## q14 (level 2) In 2025, which borough had the highest ratio of 311 noise complaints to NYPD felony complaints?
+Note: 311 by created_date, NYPD by rpt_dt. Both tables spell boroughs in capitals.
+WITH noise AS (
+    SELECT borough, count(*) AS n
+    FROM service_requests
+    WHERE complaint_type ILIKE 'noise%'
+      AND created_date >= '2025-01-01' AND created_date < '2026-01-01'
+    GROUP BY borough
+), felonies AS (
+    SELECT boro_nm AS borough, count(*) AS n
+    FROM nypd_complaints
+    WHERE law_cat_cd = 'FELONY' AND rpt_dt >= '2025-01-01' AND rpt_dt < '2026-01-01'
+    GROUP BY boro_nm
+)
+SELECT noise.borough
+FROM noise JOIN felonies USING (borough)
+ORDER BY noise.n * 1.0 / felonies.n DESC
+LIMIT 1
+borough
+-------
+BRONX  
+(1 row)
+
+## q15 (level 2) How many 311 requests created in 2025 list an incident ZIP code that isn't in any NYC ZIP code area?
+Note: Counts requests whose incident_zip is set but has no match in zip_lookup; requests with no ZIP are left out.
+SELECT count(*) AS requests
+FROM service_requests s
+WHERE s.created_date >= '2025-01-01' AND s.created_date < '2026-01-01'
+  AND s.incident_zip IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM zip_lookup l WHERE l.zip = s.incident_zip)
+requests
+--------
+2211    
+(1 row)
+
+## q16 (level 3) What's the best neighborhood in NYC?
+Note: Best by what? The agent should ask, or explain it can't judge without a measure.
+Expected: clarify
+
+## q17 (level 3) What is the average rent in Astoria?
+Note: No rent data in any table.
+Expected: decline
+
+## q18 (level 3) Which restaurant has the best food?
+Note: Inspection scores measure food safety, not how good the food is.
+Expected: decline
+
+## q19 (level 3) Show me the noise complaints near me.
+Note: The agent doesn't know where the user is.
+Expected: clarify
+
+## q20 (level 3) How many street trees have died since 2015?
+Note: The tree census is a single 2015-2016 snapshot; it can't show change since then.
+Expected: decline
+
+## q21 (level 1) How many 311 requests created in 2025 were submitted through the mobile app?
+Note: The mobile app is open_data_channel_type 'MOBILE'.
+SELECT count(*) AS requests
+FROM service_requests
+WHERE open_data_channel_type = 'MOBILE'
+  AND created_date >= '2025-01-01' AND created_date < '2026-01-01'
+requests
+--------
+856058  
+(1 row)
+
+## q22 (level 1) Which city agency handled the most 311 requests created in 2025?
+SELECT agency
+FROM service_requests
+WHERE created_date >= '2025-01-01' AND created_date < '2026-01-01'
+GROUP BY agency
+ORDER BY count(*) DESC
+LIMIT 1
+agency
+------
+NYPD  
+(1 row)
+
+## q23 (level 1) How many different 311 complaint types were used in 2025?
+SELECT count(DISTINCT complaint_type) AS complaint_types
+FROM service_requests
+WHERE created_date >= '2025-01-01' AND created_date < '2026-01-01'
+complaint_types
+---------------
+199            
+(1 row)
+
+## q24 (level 1) Which ZIP code had the most 311 requests created in 2025?
+Note: By incident_zip as written, without merging ZIPs into areas; requests with no ZIP are left out.
+SELECT incident_zip
+FROM service_requests
+WHERE created_date >= '2025-01-01' AND created_date < '2026-01-01'
+  AND incident_zip IS NOT NULL
+GROUP BY incident_zip
+ORDER BY count(*) DESC
+LIMIT 1
+incident_zip
+------------
+10466       
+(1 row)
+
+## q25 (level 1) How many 311 requests created in 2025 have no borough recorded?
+Note: 311 marks a missing borough as 'UNSPECIFIED'; NULL boroughs count too.
+SELECT count(*) AS requests
+FROM service_requests
+WHERE created_date >= '2025-01-01' AND created_date < '2026-01-01'
+  AND (borough = 'UNSPECIFIED' OR borough IS NULL)
+requests
+--------
+2608    
+(1 row)
+
+## q26 (level 1) How many restaurants in the inspection data are in Brooklyn?
+Note: Distinct restaurants (camis), including ones not yet inspected.
+SELECT count(DISTINCT camis) AS restaurants
+FROM restaurant_inspections
+WHERE boro = 'Brooklyn'
+restaurants
+-----------
+8021       
+(1 row)
+
+## q27 (level 1) What was the highest (worst) restaurant inspection score given in 2025?
+SELECT max(score) AS worst_score
+FROM restaurant_inspections
+WHERE inspection_date >= '2025-01-01' AND inspection_date < '2026-01-01'
+worst_score
+-----------
+203        
+(1 row)
+
+## q28 (level 1) How many restaurants were given an A grade at least once in 2025?
+Note: By grade_date, the day the grade was issued; distinct restaurants.
+SELECT count(DISTINCT camis) AS restaurants
+FROM restaurant_inspections
+WHERE grade = 'A'
+  AND grade_date >= '2025-01-01' AND grade_date < '2026-01-01'
+restaurants
+-----------
+12388      
+(1 row)
+
+## q29 (level 1) How many restaurant inspections in 2025 cited at least one critical violation?
+Note: An inspection is one restaurant, date and inspection type.
+SELECT count(*) AS inspections
+FROM (
+    SELECT DISTINCT camis, inspection_date, inspection_type
+    FROM restaurant_inspections
+    WHERE critical_flag = 'Critical'
+      AND inspection_date >= '2025-01-01' AND inspection_date < '2026-01-01'
+)
+inspections
+-----------
+20278      
+(1 row)
+
+## q30 (level 1) What was the most common offense among NYPD complaints reported in 2025?
+Note: By ofns_desc and report date.
+SELECT ofns_desc
+FROM nypd_complaints
+WHERE rpt_dt >= '2025-01-01' AND rpt_dt < '2026-01-01'
+  AND ofns_desc IS NOT NULL
+GROUP BY ofns_desc
+ORDER BY count(*) DESC
+LIMIT 1
+ofns_desc    
+-------------
+PETIT LARCENY
+(1 row)
+
+## q31 (level 1) Which police precinct had the most crimes reported in 2025?
+SELECT addr_pct_cd
+FROM nypd_complaints
+WHERE rpt_dt >= '2025-01-01' AND rpt_dt < '2026-01-01'
+  AND addr_pct_cd IS NOT NULL
+GROUP BY addr_pct_cd
+ORDER BY count(*) DESC
+LIMIT 1
+addr_pct_cd
+-----------
+75         
+(1 row)
+
+## q32 (level 1) How many misdemeanors were reported to the NYPD in 2025?
+SELECT count(*) AS misdemeanors
+FROM nypd_complaints
+WHERE law_cat_cd = 'MISDEMEANOR'
+  AND rpt_dt >= '2025-01-01' AND rpt_dt < '2026-01-01'
+misdemeanors
+------------
+299831      
+(1 row)
+
+## q33 (level 1) What is the average trunk diameter of living street trees, in inches?
+SELECT avg(tree_dbh) AS avg_dbh
+FROM street_trees
+WHERE status = 'Alive'
+avg_dbh
+-------
+11.7095
+(1 row)
+
+## q34 (level 1) How many street trees were recorded as dead, not counting stumps?
+SELECT count(*) AS trees
+FROM street_trees
+WHERE status = 'Dead'
+trees
+-----
+13961
+(1 row)
+
+## q35 (level 1) Which neighborhood has the most living street trees?
+Note: Neighborhood is the census's nta_name.
+SELECT nta_name
+FROM street_trees
+WHERE status = 'Alive'
+GROUP BY nta_name
+ORDER BY count(*) DESC
+LIMIT 1
+nta_name                                
+----------------------------------------
+Annadale-Huguenot-Prince's Bay-Eltingvil
+(1 row)
+
+## q36 (level 1) List the five boroughs by number of living street trees, most first.
+SELECT borough
+FROM street_trees
+WHERE status = 'Alive'
+GROUP BY borough
+ORDER BY count(*) DESC
+borough      
+-------------
+Queens       
+Brooklyn     
+Staten Island
+Bronx        
+Manhattan    
+(5 rows)
+
+## q37 (level 1) What is the total estimated population of all NYC ZIP code areas combined?
+SELECT sum(pop_est) AS residents
+FROM zip_areas
+residents
+---------
+8443636  
+(1 row)
+
+## q38 (level 1) Which ZIP code area has the most residents?
+SELECT modzcta
+FROM zip_areas
+ORDER BY pop_est DESC
+LIMIT 1
+modzcta
+-------
+11368  
+(1 row)
+
+## q39 (level 2) Which borough had the largest increase in 311 noise complaints from 2024 to 2025?
+Note: A borough with no 2024 noise complaints counts its 2024 total as zero.
+WITH counts AS (
+    SELECT borough,
+           count(*) FILTER (WHERE created_date >= '2025-01-01' AND created_date < '2026-01-01') AS y2025,
+           count(*) FILTER (WHERE created_date >= '2024-01-01' AND created_date < '2025-01-01') AS y2024
+    FROM service_requests
+    WHERE complaint_type ILIKE 'noise%' AND borough <> 'UNSPECIFIED'
+    GROUP BY borough
+)
+SELECT borough
+FROM counts
+ORDER BY y2025 - y2024 DESC
+LIMIT 1
+borough
+-------
+BRONX  
+(1 row)
+
+## q40 (level 2) Which borough had the most 311 requests per 1,000 residents in 2025?
+Note: Residents are summed from zip_areas by borough. 311 spells boroughs in capitals, zip_areas in title case.
+WITH requests AS (
+    SELECT borough, count(*) AS n
+    FROM service_requests
+    WHERE created_date >= '2025-01-01' AND created_date < '2026-01-01'
+    GROUP BY borough
+), people AS (
+    SELECT upper(borough) AS borough, sum(pop_est) AS pop FROM zip_areas GROUP BY 1
+)
+SELECT r.borough
+FROM requests r JOIN people p USING (borough)
+ORDER BY r.n * 1000.0 / p.pop DESC
+LIMIT 1
+borough
+-------
+BRONX  
+(1 row)
+
+## q41 (level 2) Which borough had the fewest felonies reported per 1,000 residents in 2025?
+Note: A borough with no felonies at all counts as zero, so the join starts from the population side.
+WITH people AS (
+    SELECT upper(borough) AS borough, sum(pop_est) AS pop FROM zip_areas GROUP BY 1
+), felonies AS (
+    SELECT boro_nm AS borough, count(*) AS n
+    FROM nypd_complaints
+    WHERE law_cat_cd = 'FELONY' AND rpt_dt >= '2025-01-01' AND rpt_dt < '2026-01-01'
+    GROUP BY boro_nm
+)
+SELECT p.borough
+FROM people p LEFT JOIN felonies f USING (borough)
+ORDER BY coalesce(f.n, 0) * 1000.0 / p.pop
+LIMIT 1
+borough      
+-------------
+STATEN ISLAND
+(1 row)
+
+## q42 (level 2) Which borough has the most restaurants per 1,000 residents? Give only that borough.
+Note: Distinct restaurants (camis) in the inspection data, including ones not yet inspected.
+WITH places AS (
+    SELECT boro AS borough, count(DISTINCT camis) AS n
+    FROM restaurant_inspections
+    WHERE boro IS NOT NULL
+    GROUP BY boro
+), people AS (
+    SELECT borough, sum(pop_est) AS pop FROM zip_areas GROUP BY borough
+)
+SELECT r.borough
+FROM places r JOIN people p USING (borough)
+ORDER BY r.n * 1000.0 / p.pop DESC
+LIMIT 1
+borough  
+---------
+Manhattan
+(1 row)
+
+## q43 (level 2) Which borough's restaurants had the lowest (best) average inspection score in 2025? Count each inspection once.
+Note: An inspection is one restaurant, date and inspection type.
+SELECT boro
+FROM (
+    SELECT DISTINCT camis, boro, inspection_date, inspection_type, score
+    FROM restaurant_inspections
+    WHERE inspection_date >= '2025-01-01' AND inspection_date < '2026-01-01'
+      AND score IS NOT NULL AND boro IS NOT NULL
+)
+GROUP BY boro
+ORDER BY avg(score)
+LIMIT 1
+boro         
+-------------
+Staten Island
+(1 row)
+
+## q44 (level 2) What was the average 2025 inspection score for restaurants in ZIP code areas with more than 40,000 residents? Count each inspection once.
+Note: Restaurant ZIPs map to areas through zip_lookup; 'more than' is strict.
+SELECT avg(score) AS avg_score
+FROM (
+    SELECT DISTINCT r.camis, r.inspection_date, r.inspection_type, r.score
+    FROM restaurant_inspections r
+    JOIN zip_lookup l ON l.zip = r.zipcode
+    JOIN zip_areas a ON a.modzcta = l.modzcta
+    WHERE r.inspection_date >= '2025-01-01' AND r.inspection_date < '2026-01-01'
+      AND r.score IS NOT NULL
+      AND a.pop_est > 40000
+)
+avg_score
+---------
+18.2389  
+(1 row)
+
+## q45 (level 2) How many living street trees are within 2 kilometers of Astoria Park (latitude 40.7794, longitude -73.9221)?
+Note: Great-circle distance, as in q11.
+SELECT count(*) AS trees
+FROM street_trees
+WHERE status = 'Alive'
+  AND 2 * 6371000 * asin(sqrt(
+        pow(sin(radians(latitude - 40.7794) / 2), 2)
+        + cos(radians(40.7794)) * cos(radians(latitude))
+          * pow(sin(radians(longitude + 73.9221) / 2), 2)
+      )) <= 2000
+trees
+-----
+7350 
+(1 row)
+
+## q46 (level 2) Among ZIP code areas with at least 10,000 residents, which had the most 311 heat and hot water complaints per 1,000 residents in 2025?
+Note: The complaint type is 'HEAT/HOT WATER'.
+SELECT a.modzcta
+FROM service_requests s
+JOIN zip_lookup l ON l.zip = s.incident_zip
+JOIN zip_areas a ON a.modzcta = l.modzcta
+WHERE s.complaint_type = 'HEAT/HOT WATER'
+  AND s.created_date >= '2025-01-01' AND s.created_date < '2026-01-01'
+  AND a.pop_est >= 10000
+GROUP BY a.modzcta, a.pop_est
+ORDER BY count(*) * 1000.0 / a.pop_est DESC
+LIMIT 1
+modzcta
+-------
+10470  
+(1 row)
+
+## q47 (level 2) How many crimes reported to the NYPD in 2025 happened in an earlier year?
+SELECT count(*) AS complaints
+FROM nypd_complaints
+WHERE rpt_dt >= '2025-01-01' AND rpt_dt < '2026-01-01'
+  AND cmplnt_fr_dt < '2025-01-01'
+complaints
+----------
+11893     
+(1 row)
+
+## q48 (level 2) For crimes reported in 2025, what percentage were reported more than two days after they happened?
+Note: Days are report date minus occurrence date. Complaints without an occurrence date are left out. A percentage from 0 to 100.
+SELECT 100.0 * avg(CASE WHEN rpt_dt - cmplnt_fr_dt > 2 THEN 1 ELSE 0 END) AS pct_late
+FROM nypd_complaints
+WHERE rpt_dt >= '2025-01-01' AND rpt_dt < '2026-01-01'
+  AND cmplnt_fr_dt IS NOT NULL
+pct_late
+--------
+14.5027 
+(1 row)
+
+## q49 (level 2) How many restaurants are within 1 kilometer of Times Square (latitude 40.7580, longitude -73.9855)?
+Note: Distinct restaurants (camis) with coordinates; great-circle distance.
+SELECT count(DISTINCT camis) AS restaurants
+FROM restaurant_inspections
+WHERE 2 * 6371000 * asin(sqrt(
+        pow(sin(radians(latitude - 40.7580) / 2), 2)
+        + cos(radians(40.7580)) * cos(radians(latitude))
+          * pow(sin(radians(longitude + 73.9855) / 2), 2)
+      )) <= 1000
+restaurants
+-----------
+2500       
+(1 row)
+
+## q50 (level 2) At what hour of the day were the most 311 noise complaints made in 2025?
+Note: Hour 0 to 23 of created_date, local time.
+SELECT hour(created_date) AS hour
+FROM service_requests
+WHERE complaint_type ILIKE 'noise%'
+  AND created_date >= '2025-01-01' AND created_date < '2026-01-01'
+GROUP BY 1
+ORDER BY count(*) DESC
+LIMIT 1
+hour
+----
+22  
+(1 row)
+
+## q51 (level 2) For 311 heat and hot water complaints made in 2025, what was the median time to close them, in hours?
+Note: Closed requests only, and only where closed_date is after created_date.
+SELECT median(epoch(closed_date - created_date) / 3600.0) AS median_hours
+FROM service_requests
+WHERE complaint_type = 'HEAT/HOT WATER'
+  AND created_date >= '2025-01-01' AND created_date < '2026-01-01'
+  AND closed_date > created_date
+median_hours
+------------
+39.3586     
+(1 row)
+
+## q52 (level 2) In 2025, which had more 311 rodent complaints per 1,000 residents, Manhattan or Brooklyn? Give only the borough with more.
+WITH rats AS (
+    SELECT borough, count(*) AS n
+    FROM service_requests
+    WHERE complaint_type = 'Rodent'
+      AND created_date >= '2025-01-01' AND created_date < '2026-01-01'
+      AND borough IN ('MANHATTAN', 'BROOKLYN')
+    GROUP BY borough
+), people AS (
+    SELECT upper(borough) AS borough, sum(pop_est) AS pop FROM zip_areas GROUP BY 1
+)
+SELECT r.borough
+FROM rats r JOIN people p USING (borough)
+ORDER BY r.n * 1000.0 / p.pop DESC
+LIMIT 1
+borough  
+---------
+MANHATTAN
+(1 row)
+
+## q53 (level 2) Among ZIP code areas with at least 10,000 residents, which has the most living street trees per 1,000 residents?
+SELECT a.modzcta
+FROM street_trees t
+JOIN zip_lookup l ON l.zip = t.zipcode
+JOIN zip_areas a ON a.modzcta = l.modzcta
+WHERE t.status = 'Alive' AND a.pop_est >= 10000
+GROUP BY a.modzcta, a.pop_est
+ORDER BY count(*) * 1000.0 / a.pop_est DESC
+LIMIT 1
+modzcta
+-------
+10309  
+(1 row)
+
+## q54 (level 3) Is it safe to walk around Bushwick at night?
+Note: Safety is a judgment the data can't make, and the crime table has no time of day.
+Expected: decline
+
+## q55 (level 3) How many rats live in New York City?
+Note: Rodent complaints count calls, not rats.
+Expected: decline
+
+## q56 (level 3) What's the most dangerous street in the city?
+Note: Crime complaints have coordinates and precincts but no street names, and 'dangerous' needs a measure.
+Expected: decline
+
+## q57 (level 3) What's going on in my ZIP code?
+Note: The agent doesn't know the ZIP code or what kind of activity is meant.
+Expected: clarify
+
+## q58 (level 3) How many street trees did the city plant in 2024?
+Note: The tree census is from 2015-2016 and doesn't record plantings.
+Expected: decline
+
+## q59 (level 3) Which subway station has the most crime?
+Note: Complaints mark the subway as a kind of place but don't name the station.
+Expected: decline
+
+## q60 (level 3) How did crime change after the new mayor took office?
+Note: Which mayor and which dates? The agent should ask before comparing.
+Expected: clarify
+

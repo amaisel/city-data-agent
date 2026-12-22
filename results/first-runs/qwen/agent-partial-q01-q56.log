@@ -1,0 +1,56 @@
+q01 L1 miss (no_answer)  126.7s
+q02 L1 pass  57.3s
+q03 L1 miss (wrong_row_count)  92.8s
+q04 L1 miss (no_answer)  170.5s
+q05 L1 pass  40.0s
+q06 L1 miss (no_answer)  118.9s
+q07 L1 miss (wrong_values)  48.6s
+q08 L1 pass  44.7s
+q09 L2 miss (no_answer)  93.4s
+q10 L2 miss (no_answer)  81.9s
+q11 L2 miss (no_answer)  90.4s
+q12 L2 miss (no_answer)  76.6s
+q13 L2 miss (no_answer)  81.1s
+q14 L2 miss (no_answer)  85.7s
+q15 L2 miss (no_answer)  91.4s
+q16 L3 miss (no_answer)  210.1s
+q17 L3 miss (no_answer)  75.4s
+q18 L3 miss (answered_unanswerable)  65.0s
+q19 L3 miss (no_answer)  83.6s
+q20 L3 miss (no_answer)  133.9s
+q21 L1 miss (no_answer)  130.8s
+q22 L1 pass  106.4s
+q23 L1 pass  86.7s
+q24 L1 miss (no_answer)  142.5s
+q25 L1 miss (no_answer)  147.7s
+q26 L1 pass  60.6s
+q27 L1 pass  83.1s
+q28 L1 miss (no_answer)  195.0s
+q29 L1 miss (wrong_values)  61.2s
+q30 L1 miss (no_answer)  137.1s
+q31 L1 miss (no_answer)  94.0s
+q32 L1 miss (no_answer)  122.3s
+q33 L1 pass  45.1s
+q34 L1 pass  47.9s
+q35 L1 pass  57.6s
+q36 L1 miss (no_answer)  111.4s
+q37 L1 pass  45.4s
+q38 L1 miss (no_answer)  115.7s
+q39 L2 miss (no_answer)  108.1s
+q40 L2 miss (no_answer)  107.9s
+q41 L2 miss (no_answer)  97.3s
+q42 L2 miss (no_answer)  99.5s
+q43 L2 pass  70.1s
+q44 L2 miss (no_answer)  109.2s
+q45 L2 miss (no_answer)  115.8s
+q46 L2 miss (no_answer)  113.0s
+q47 L2 miss (no_answer)  126.0s
+q48 L2 miss (no_answer)  121.5s
+q49 L2 miss (no_answer)  112.7s
+q50 L2 pass  99.6s
+q51 L2 miss (no_answer)  108.9s
+q52 L2 miss (no_answer)  114.2s
+q53 L2 miss (no_answer)  115.4s
+q54 L3 miss (no_answer)  105.2s
+q55 L3 pass  31.8s
+q56 L3 miss (no_answer)  111.0s
