@@ -41,7 +41,8 @@ complaint = [
 law = [
     { law = "felonies", LAW = "FELONY" },
     { law = "misdemeanors", LAW = "MISDEMEANOR" },
-    { law = "violations", LAW = "VIOLATION" },
+    # "Violations" can also mean restaurant inspection violations, so asking which is fine.
+    { law = "violations", LAW = "VIOLATION", _also_accept = ["clarify"] },
 ]
 direction = [
     { direction = "most", order = "DESC" },
@@ -149,6 +150,7 @@ seed = "q03"
 level = 1
 skill = "top1"
 params = ["complaint", "year"]
+ranked_ok_phrasings = [2]  # this wording ends in "by borough"
 phrasings = [
     "Which borough had the most 311 {complaint} complaints in {year}?",
     "In {year}, which borough filed the most {complaint} complaints with 311?",
@@ -249,9 +251,9 @@ SELECT median(epoch(closed_date - created_date) / 3600.0) AS median_hours
 FROM service_requests
 WHERE created_date >= '{year}-01-01' AND created_date < '{next_year}-01-01'
   AND {complaint_sql}
-  AND closed_date > created_date
+  AND closed_date >= created_date
 """
-note = "Closed requests only, and only where closed_date is after created_date. {complaint_note}"
+note = "Closed requests only; a closed_date before created_date is a data error and is left out, while one closed the moment it opened counts as zero hours. {complaint_note}"
 
 [[template]]
 id = "t09"
@@ -259,6 +261,7 @@ seed = "q39"
 level = 2
 skill = "change"
 params = ["complaint"]
+ranked_ok_phrasings = [2]  # this wording ends in "by borough"
 phrasings = [
     "Which borough had the largest increase in 311 {complaint} complaints from 2024 to 2025?",
     "Between 2024 and 2025, which borough's 311 {complaint} complaints grew the most?",
@@ -435,6 +438,7 @@ seed = "q41"
 level = 2
 skill = "per_capita"
 params = ["law", "direction"]
+ranked_ok_phrasings = [2]  # this wording ends in "by borough"
 phrasings = [
     "Which borough had the {direction} {law} reported per 1,000 residents in 2025?",
     "Per 1,000 residents, which borough reported the {direction} {law} to the NYPD in 2025?",
@@ -505,6 +509,7 @@ seed = "q39"
 level = 2
 skill = "change"
 params = ["law"]
+ranked_ok_phrasings = [1]  # this wording ends in "by borough"
 phrasings = [
     "Which borough had the largest increase in reported {law} from 2024 to 2025?",
     "Between 2024 and 2025, where did reported {law} grow the most, by borough?",
@@ -635,6 +640,7 @@ id = "t23"
 level = 1
 skill = "top1"
 params = ["cuisine"]
+ranked_ok_phrasings = [1]  # this wording ends in "by borough"
 phrasings = [
     "Which borough has the most {cuisine} restaurants?",
     "Where are there the most {cuisine} restaurants, by borough?",

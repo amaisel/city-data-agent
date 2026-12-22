@@ -155,7 +155,9 @@ uv run nyc-agent eval stats --compare                                           
 - cost per correct answer, and a breakdown by skill (or `--by level`). If some questions have no token count (a crashed call, or a step the `llm` log had no usage for), the run's tokens and cost are the sum of what is known and are shown with a leading `≥`;
 - with `--compare`, a paired comparison of every two configs on their shared questions: the score difference with a bootstrap interval, and an exact McNemar test.
 
-`eval rescore` adds format-repaired grades to result files written before they existed.
+`eval rescore` adds format-repaired grades to result files written before they existed. `eval regrade FILES --questions evals/templates.toml --out DIR` grades stored answers again after a question or reference changes, with no model calls.
+
+Some wordings allow a second reading, and the grader accepts it: `also_accept` lets a question pass on `clarify` ("violations" can mean NYPD or restaurant violations), and `ranked_ok_phrasings` lets a wording that ends in "by borough" pass with a ranked list whose first row is the answer.
 
 ## Results
 

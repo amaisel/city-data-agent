@@ -191,3 +191,48 @@ def test_a_crashed_model_call_reaches_the_run_summary(db, tmp_path):
     records, summary, _ = run_eval(model, db, qs, "single")
     assert all(r["usage_complete"] is False and r["cost_usd"] is None for r in records)
     assert summary["unpriced_questions"] == 2 and summary["cost_usd"] is None
+
+
+def test_ambiguous_wordings_accept_the_other_reading(db):
+    from nyc_data_agent.agent import Result
+    from nyc_data_agent.evals.grader import grade
+
+    qs = {q.id: q for q in load_questions(TEMPLATES)}
+    viol = qs["t17-violations-p0"]
+    assert viol.also_accept == ("clarify",)
+    assert qs["t17-felonies-p0"].also_accept == ()
+    ask = Result(question=viol.question, mode="single", model="m", kind="clarify",
+                 text="NYPD or restaurant violations?", sql=None)
+    assert grade(viol, ask, db).passed
+    assert not grade(qs["t17-felonies-p0"], ask, db).passed
+
+    plain, by_borough = qs["t04-noise-2025-p0"], qs["t04-noise-2025-p2"]
+    assert by_borough.ranked_ok and not plain.ranked_ok
+    ranked = ("SELECT borough, count(*) AS n FROM service_requests "
+              "WHERE created_date >= '2025-01-01' AND created_date < '2026-01-01' "
+              "AND complaint_type ILIKE 'noise%' AND borough <> 'UNSPECIFIED' "
+              "GROUP BY borough ORDER BY n DESC")
+    res = Result(question="", mode="single", model="m", kind="answer", text="", sql=ranked)
+    assert grade(by_borough, res, db).passed
+    assert grade(plain, res, db).miss == "wrong_row_count"
+    wrong_top = ranked.replace("ORDER BY n DESC", "ORDER BY n ASC")
+    res.sql = wrong_top
+    assert not grade(by_borough, res, db).passed
+
+
+def test_regrade_rewrites_grades_without_a_model(tmp_path, db_path, capsys):
+    rec = {"id": "t17-violations-p0", "level": 2, "skill": "change", "group": "t17-violations",
+           "phrasing": 0, "passed": False, "miss": "refused_answerable", "kind": "clarify",
+           "text": "Which violations?", "sql": None, "seconds": 1.0, "input_tokens": 1,
+           "output_tokens": 1, "cost_usd": 0.001}
+    summary = {"model": "m", "mode": "single", "run": 0, "question_set": "templates-p1", "passed": 0}
+    f = tmp_path / "run.jsonl"
+    f.write_text(json.dumps(rec) + "\n" + json.dumps({"summary": summary}) + "\n")
+    out = tmp_path / "regraded"
+    assert main(["--data", str(db_path.parent), "eval", "regrade", str(f),
+                 "--questions", str(TEMPLATES), "--out", str(out)]) == 0
+    assert "t17-violations-p0 miss -> pass" in capsys.readouterr().out
+    lines = [json.loads(x) for x in (out / "run.jsonl").read_text().splitlines()]
+    assert lines[0]["passed"] and lines[-1]["summary"]["passed"] == 1
+    assert lines[-1]["summary"]["question_set"] == "templates-p1"
+    assert json.loads(f.read_text().splitlines()[0])["passed"] is False  # original untouched

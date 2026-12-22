@@ -17,6 +17,7 @@ Each miss gets one label, so a report can say why answers fail.
 
 from __future__ import annotations
 
+import dataclasses
 import datetime as dt
 import decimal
 import itertools
@@ -59,6 +60,12 @@ class Question:
     skill: str = ""
     group: str = ""
     phrasing: int = 0
+    # Readings the question's wording allows besides the reference one:
+    # also_accept lists replies that also pass ("clarify" when the question is
+    # ambiguous); ranked_ok passes a ranked list whose first row is the
+    # reference's single row ("..., by borough?" reads as "break it down").
+    also_accept: tuple[str, ...] = ()
+    ranked_ok: bool = False
 
     @property
     def answerable(self) -> bool:
@@ -83,6 +90,8 @@ def grade(question: Question, result: Result, db: Database) -> Grade:
     if result.kind == "none":
         return Grade(False, "no_answer", result.stopped or "")
     if result.kind in ("clarify", "decline"):
+        if result.kind in question.also_accept:
+            return Grade(True)
         return Grade(False, "refused_answerable", result.text[:200])
     if not result.sql:
         return Grade(False, "no_sql")
@@ -95,7 +104,12 @@ def grade(question: Question, result: Result, db: Database) -> Grade:
         got = db.query(result.sql, row_limit=GRADE_ROW_LIMIT)
     except QueryError as e:
         return Grade(False, "sql_error", str(e))
-    return compare(ref, got, ordered=question.ordered, rel_tol=question.rel_tol)
+    g = compare(ref, got, ordered=question.ordered, rel_tol=question.rel_tol)
+    if not g.passed and question.ranked_ok and len(ref.rows) == 1 and len(got.rows) > 1:
+        top = dataclasses.replace(got, rows=got.rows[:1])
+        if compare(ref, top, ordered=True, rel_tol=question.rel_tol).passed:
+            return Grade(True)
+    return g
 
 
 def compare(ref: QueryResult, got: QueryResult, ordered: bool, rel_tol: float) -> Grade:

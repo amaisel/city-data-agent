@@ -66,6 +66,10 @@ def main(argv: list[str] | None = None) -> int:
     tp.add_argument("--by", default="skill", help="breakdown field: skill or level (default skill)")
     tp.add_argument("--compare", action="store_true",
                     help="also compare every pair of configs on their shared questions")
+    gp = esub.add_parser("regrade", help="grade stored answers again against the current questions")
+    gp.add_argument("files", nargs="+", type=Path)
+    gp.add_argument("--questions", type=Path, default=DEFAULT_QUESTIONS)
+    gp.add_argument("--out", type=Path, required=True, help="folder for the regraded copies")
     cp = esub.add_parser("rescore", help="add format-repaired grades to older result files")
     cp.add_argument("files", nargs="+", type=Path)
     cp.add_argument("--questions", type=Path, default=DEFAULT_QUESTIONS)
@@ -97,6 +101,8 @@ def main(argv: list[str] | None = None) -> int:
         return _eval_run(args, db)
     if args.eval_cmd == "rescore":
         return _rescore(args, db)
+    if args.eval_cmd == "regrade":
+        return _regrade(args, db)
     return _refs(args, db)
 
 
@@ -234,6 +240,47 @@ def _stats(args: argparse.Namespace) -> int:
         if pairs:
             print()
             print(compare_report(pairs))
+    return 0
+
+
+def _regrade(args: argparse.Namespace, db: Database) -> int:
+    """Grade every stored answer again, after a question or reference changes.
+
+    No model is called: each record keeps the reply's kind, text and final SQL.
+    Copies go to --out with the same file names; the originals stay as they were.
+    """
+    import json
+
+    from nyc_data_agent.evals.grader import grade
+    from nyc_data_agent.evals.runner import load_questions, summarize
+
+    questions = {q.id: q for q in load_questions(args.questions)}
+    args.out.mkdir(parents=True, exist_ok=True)
+    for path in args.files:
+        lines = [json.loads(x) for x in path.read_text().strip().splitlines()]
+        recs = [r for r in lines if "id" in r]
+        changed = []
+        for rec in recs:
+            q = questions.get(rec["id"])
+            if q is None or rec.get("error"):
+                continue
+            res = Result(question=q.question, mode="", model="", kind=rec.get("kind") or "none",
+                         text=rec.get("text") or "", sql=rec.get("sql"))
+            g = grade(q, res, db)
+            if g.passed != rec["passed"]:
+                changed.append(f"{rec['id']} {'pass' if rec['passed'] else 'miss'} -> "
+                               f"{'pass' if g.passed else 'miss'}")
+            rec.update(passed=g.passed, miss=g.miss, detail=g.detail)
+            if not rec.get("repaired"):
+                rec["repaired_passed"] = g.passed
+        old = next((r["summary"] for r in lines if "summary" in r), {})
+        summary = {**old, **summarize(recs, model=old.get("model", ""), mode=old.get("mode", ""))}
+        summary["regraded"] = True
+        out = args.out / path.name
+        out.write_text("".join(json.dumps(r, default=str) + "\n" for r in recs + [{"summary": summary}]))
+        print(f"{path.name}: {old.get('passed')} -> {summary['passed']} passed")
+        for c in changed:
+            print(f"  {c}")
     return 0
 
 
