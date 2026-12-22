@@ -1,0 +1,6 @@
+- nypd_complaints (1,583,706 rows): Crimes reported to the NYPD (felonies, misdemeanors and violations), one row per complaint. Combines the current-year and historic datasets from the load's start date on.
+- restaurant_inspections (294,902 rows): DOHMH restaurant inspection results. One row per violation cited at an inspection, so an inspection with three violations has three rows; score and grade repeat on each. Restaurants not yet inspected have one row with a NULL inspection_date.
+- service_requests (10,941,531 rows): NYC 311 service requests (complaints and requests for city services), one row per request.
+- street_trees (683,788 rows): The 2015 Street Tree Census: every street tree the city counted in 2015-2016, one row per tree.
+- zip_areas (177 rows): NYC ZIP code areas (Modified ZIP Code Tabulation Areas, MODZCTA) with population estimates. Several small ZIP codes are merged into one area; use zip_lookup to map any ZIP code to its area.
+- zip_lookup (217 rows): Maps every NYC ZIP code to the ZIP code area (zip_areas.modzcta) that contains it.
