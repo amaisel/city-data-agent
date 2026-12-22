@@ -62,3 +62,19 @@ def test_parses_gpt_oss_native_calls():
     assert parse_tool_call(text) == ToolCall("run_sql", {"sql": "SELECT 1"})
     assert parse_tool_call("to=functions.answer<|message|>{\"kind\": \"decline\"}") == ToolCall(
         "answer", {"kind": "decline"})
+
+
+def test_parses_gpt_oss_native_calls_without_a_to_name():
+    text = ('<|channel|>commentary<|message|>{"name": "list_tables", "arguments": {}}<|call|>')
+    assert parse_tool_call(text) == ToolCall("list_tables", {})
+    text = ('<|channel|>commentary to=tool_call <|constrain|>json<|message|>'
+            '{"name": "run_sql", "arguments": {"sql": "SELECT 1"}}<|call|>')
+    assert parse_tool_call(text) == ToolCall("run_sql", {"sql": "SELECT 1"})
+    text = ('<|start|>assistant to=functions.describe_table<|channel|>commentary json'
+            '<|message|>{"table": "zip_areas"}<|call|>')
+    assert parse_tool_call(text) == ToolCall("describe_table", {"table": "zip_areas"})
+    # A first segment with no call is skipped.
+    text = ('<|channel|>analysis<|message|>Let me look at the tables.<|end|>'
+            '<|start|>assistant<|channel|>commentary to=functions.list_tables<|message|>{}<|call|>')
+    assert parse_tool_call(text) == ToolCall("list_tables", {})
+    assert parse_tool_call("Brooklyn had the most, according to=the data.") is None
