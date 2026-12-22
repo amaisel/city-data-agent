@@ -136,6 +136,45 @@ def sql_from_text(text: str) -> str | None:
     return m.group(1).strip() if m else None
 
 
+# gpt-oss models in agent mode often finish with the answer tool's arguments alone, e.g.
+#   {"kind": "answer", "text": "...", "sql": "SELECT ..."}
+# with no {"name": "answer", ...} wrapper. The whole reply has to be that object, bare or in
+# a ```json fence or <answer> tags, with only these keys and some content for its kind.
+_ANSWER_KEYS = {"kind", "text", "sql"}
+_WRAPPED = re.compile(
+    r"^(?:```(?:json)?\s*(?P<fence>\{.*\})\s*```|<answer>\s*(?P<tag>\{.*\})\s*(?:</answer>)?)$",
+    re.DOTALL | re.IGNORECASE,
+)
+
+
+def parse_bare_answer(text: str) -> FinalAnswer | None:
+    """A final answer written as a bare JSON object instead of an answer tool call, or None."""
+    raw = text.strip()
+    m = _WRAPPED.match(raw)
+    if m:
+        raw = (m.group("fence") or m.group("tag")).strip()
+    if not raw.startswith("{"):
+        return None
+    try:
+        obj, end = json.JSONDecoder().raw_decode(raw)
+    except json.JSONDecodeError:
+        return None
+    if raw[end:].strip() or not isinstance(obj, dict) or not obj or set(obj) - _ANSWER_KEYS:
+        return None
+    kind, body, sql = obj.get("kind"), obj.get("text", ""), obj.get("sql")
+    if not isinstance(kind, str) or kind.strip().lower() not in ANSWER_KINDS:
+        return None
+    if not isinstance(body, str) or (sql is not None and not isinstance(sql, str)):
+        return None
+    kind = kind.strip().lower()
+    sql = sql.strip() if sql and sql.strip() else None
+    if kind == "answer" and sql is None:
+        return None
+    if kind != "answer" and not body.strip():
+        return None
+    return FinalAnswer(kind=kind, text=body, sql=sql)
+
+
 def to_final(call: ToolCall) -> FinalAnswer:
     kind = str(call.arguments.get("kind") or "answer").strip().lower()
     if kind not in ANSWER_KINDS:

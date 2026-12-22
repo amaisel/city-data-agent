@@ -20,7 +20,9 @@ from nyc_data_agent.models import Message, Model
 from nyc_data_agent.tools import (
     TOOL_SPECS,
     FinalAnswer,
+    ToolCall,
     Tools,
+    parse_bare_answer,
     parse_tool_call,
     sql_from_text,
     to_final,
@@ -81,6 +83,7 @@ class Step:
     seconds: float = 0.0
     input_tokens: int | None = None
     output_tokens: int | None = None
+    bare_answer: bool = False  # the answer came as bare JSON, not an answer tool call
 
 
 @dataclass
@@ -97,6 +100,7 @@ class Result:
     retries: int = 0
     seconds: float = 0.0
     stopped: str | None = None  # why the loop ended early, if it did
+    bare_answer: bool = False  # the final answer came as bare JSON, not an answer tool call
 
     @property
     def input_tokens(self) -> int | None:
@@ -150,7 +154,7 @@ class Agent:
         start = time.monotonic()
         messages = [Message("system", self.system_prompt()), Message("user", question)]
         steps: list[Step] = []
-        final, stopped, retries = None, None, 0
+        final, stopped, retries, final_bare = None, None, 0, False
         limit = 1 if self.mode == "single" else self.max_steps
 
         while len(steps) < limit + retries:
@@ -164,12 +168,18 @@ class Agent:
             steps.append(step)
             messages.append(Message("assistant", completion.text))
             call = parse_tool_call(completion.text)
+            bare = parse_bare_answer(completion.text) if call is None else None
+            if bare is not None:
+                # The answer tool's arguments without the tool-call wrapper (gpt-oss does this).
+                call = ToolCall("answer", {"kind": bare.kind, "text": bare.text, "sql": bare.sql})
+                step.bare_answer = True
 
             if call is None:
                 sql = sql_from_text(completion.text)
                 if self.mode == "single" or sql:
                     # Treat a bare reply as the answer rather than spend a turn on format.
                     final = FinalAnswer("answer" if sql else "none", completion.text, sql)
+                    final_bare = False
                     self._emit(step)
                     break
                 step.observation = "Reply with exactly one <tool_call> block."
@@ -180,6 +190,7 @@ class Agent:
             step.tool = call.name
             if call.name == "answer":
                 final = to_final(call)
+                final_bare = step.bare_answer
                 feedback = self._check(final) if self.mode == "retry" else None
                 if feedback and retries < self.max_retries:
                     retries += 1
@@ -212,6 +223,7 @@ class Agent:
             steps=steps,
             retries=retries,
             stopped=stopped,
+            bare_answer=final_bare,
         )
         if final.sql:
             try:

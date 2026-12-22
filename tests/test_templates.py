@@ -239,3 +239,13 @@ def test_regrade_rewrites_grades_without_a_model(tmp_path, db_path, capsys):
     assert lines[0]["passed"] and lines[-1]["summary"]["passed"] == 1
     assert lines[-1]["summary"]["question_set"] == "templates-p1"
     assert json.loads(f.read_text().splitlines()[0])["passed"] is False  # original untouched
+
+
+def test_agent_records_keep_replies_and_mark_bare_answers(db):
+    (q,) = [q for q in load_questions(QUESTIONS) if q.id == "q01"]
+    bare = json.dumps({"kind": "answer", "text": "43", "sql": " ".join(q.sql.split())})
+    records, _, _ = run_eval(ScriptedModel([bare]), db, [q], mode="agent")
+    (rec,) = records
+    assert rec["passed"] and rec["bare_answer"] and rec["replies"] == [bare]
+    records, _, _ = run_eval(ScriptedModel([bare]), db, [q], mode="single")
+    assert records[0]["bare_answer"] and "replies" not in records[0]

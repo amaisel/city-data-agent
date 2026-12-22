@@ -1,4 +1,13 @@
-from nyc_data_agent.tools import ToolCall, Tools, parse_tool_call, sql_from_text, to_final
+import pytest
+
+from nyc_data_agent.tools import (
+    ToolCall,
+    Tools,
+    parse_bare_answer,
+    parse_tool_call,
+    sql_from_text,
+    to_final,
+)
 
 
 def test_parses_the_tool_call_block():
@@ -78,3 +87,97 @@ def test_parses_gpt_oss_native_calls_without_a_to_name():
             '<|start|>assistant<|channel|>commentary to=functions.list_tables<|message|>{}<|call|>')
     assert parse_tool_call(text) == ToolCall("list_tables", {})
     assert parse_tool_call("Brooklyn had the most, according to=the data.") is None
+
+
+# Real replies from gpt-oss-120b's agent rerun (results/oss-rerun), where it finished with the
+# answer tool's arguments but no tool-call wrapper.
+OSS_BARE_ANSWER = (
+    '{\n  "kind": "answer",\n  "text": "There were 3,457,597 311 service requests created in 2024.",\n'
+    '  "sql": "SELECT COUNT(*) AS request_count FROM service_requests WHERE created_date >= '
+    "'2024-01-01' AND created_date < '2025-01-01';\"\n}"
+)
+OSS_BARE_DECLINE = (
+    '{\n  "kind": "decline",\n  "text": "I cannot answer the question because the available dataset '
+    "does not include a table with population numbers by borough for 2025, which is needed to "
+    'compute complaints per 1,000 residents."\n}'
+)
+OSS_ANSWER_TAG = (
+    '<answer>{"kind":"answer","text":"There are 8 distinct restaurants within 500 meters of Astoria Park.",'
+    '"sql":"SELECT COUNT(DISTINCT camis) AS restaurant_count FROM restaurant_inspections"}'
+)
+OSS_BROKEN_KEY = '{\n  "kind": "answer",\n  "text:": "There ref..."\n}'
+
+
+def test_bare_answer_from_real_gpt_oss_replies():
+    a = parse_bare_answer(OSS_BARE_ANSWER)
+    assert a.kind == "answer" and a.text.startswith("There were 3,457,597")
+    assert a.sql.startswith("SELECT COUNT(*) AS request_count FROM service_requests")
+    d = parse_bare_answer(OSS_BARE_DECLINE)
+    assert d.kind == "decline" and d.sql is None and "population" in d.text
+    t = parse_bare_answer(OSS_ANSWER_TAG)
+    assert t.kind == "answer" and t.sql.startswith("SELECT COUNT(DISTINCT camis)")
+    assert parse_bare_answer("```json\n" + OSS_BARE_ANSWER + "\n```").sql == a.sql
+    # These are not tool calls, which is why the agent couldn't read them before.
+    assert parse_tool_call(OSS_BARE_ANSWER) is None and parse_tool_call(OSS_BARE_DECLINE) is None
+
+
+@pytest.mark.parametrize("reply", [
+    OSS_BROKEN_KEY,  # a misspelled key, no content
+    '{"name": "answer", "arguments": {"kind": "answer", "text": "x", "sql": "SELECT 1"}}',  # a tool call
+    '{"name": "run_sql", "arguments": {"sql": "SELECT 1"}}',
+    '{"kind": "answer", "text": "x", "sql": "SELECT 1"',  # cut off
+    '{"kind": "answer", "text": "x"}',  # an answer with no SQL
+    '{"kind": "clarify", "text": ""}',  # nothing to ask
+    '{"kind": "summary", "text": "x", "sql": "SELECT 1"}',  # unknown kind
+    '{"kind": "answer", "text": "x", "sql": "SELECT 1", "rows": 3}',  # an extra key
+    '{"kind": "answer", "text": "x", "sql": 5}',  # sql of the wrong type
+    'Here is my answer: {"kind": "answer", "text": "x", "sql": "SELECT 1"}',  # prose around it
+    '{"kind": "answer", "text": "x", "sql": "SELECT 1"} and then more text',
+    '["answer", "x"]',
+    "",
+])
+def test_bare_answer_rejects_other_shapes(reply):
+    assert parse_bare_answer(reply) is None
+
+
+def test_bare_answer_keeps_sql_on_any_kind_and_reads_an_upper_case_fence():
+    d = parse_bare_answer('{"kind": "Decline", "text": "No such data.", "sql": "SELECT 1"}')
+    assert d.kind == "decline" and d.sql == "SELECT 1"  # as to_final does for a wrapped call
+    assert parse_bare_answer('```JSON\n{"kind": "answer", "text": "x", "sql": "SELECT 1"}\n```').sql == "SELECT 1"
+
+
+def test_first_bare_answer_rewrites_only_unanswered_records(tmp_path):
+    import json
+
+    from nyc_data_agent.evals.bare import main
+
+    tool = '{"name": "run_sql", "arguments": {"sql": "SELECT 1"}}'
+    recs = [
+        {"id": "a", "kind": "none", "text": "", "sql": None, "replies": [tool, OSS_BARE_ANSWER, OSS_BARE_DECLINE]},
+        {"id": "b", "kind": "none", "text": "", "sql": None, "replies": [tool, OSS_BROKEN_KEY]},
+        {"id": "c", "kind": "none", "text": "", "sql": None, "error": True, "replies": [OSS_BARE_ANSWER]},
+        {"id": "d", "kind": "answer", "text": "y", "sql": "SELECT 2", "replies": [OSS_BARE_DECLINE]},
+        {"summary": {"model": "m"}},
+    ]
+    src, dst = tmp_path / "in.jsonl", tmp_path / "out.jsonl"
+    src.write_text("".join(json.dumps(r) + "\n" for r in recs))
+    assert main([str(src), str(dst), "--rewrite"]) == 0
+    out = [json.loads(x) for x in dst.read_text().splitlines()]
+    assert out[0]["kind"] == "answer" and out[0]["bare_answer"] and out[0]["sql"].startswith("SELECT COUNT(*)")
+    assert out[1:] == recs[1:]
+
+
+def test_bare_label_and_keep(tmp_path):
+    import json
+
+    from nyc_data_agent.evals.bare import main
+
+    recs = [{"id": "a", "kind": "none", "text": "", "sql": None, "replies": [OSS_BARE_ANSWER]},
+            {"summary": {"model": "llm:oss", "mode": "agent"}}]
+    src, dst = tmp_path / "in.jsonl", tmp_path / "out.jsonl"
+    src.write_text("".join(json.dumps(r) + "\n" for r in recs))
+    main([str(src), str(dst), "--label", "oss-rerun1"])
+    out = [json.loads(x) for x in dst.read_text().splitlines()]
+    assert out[0] == recs[0] and out[1]["summary"] == {"model": "oss-rerun1", "mode": "agent"}
+    src.write_text(json.dumps(recs[0]) + "\n")
+    assert main([str(src), str(dst), "--label", "x"]) == 1

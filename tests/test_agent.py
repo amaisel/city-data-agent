@@ -103,3 +103,50 @@ def test_transcript_for_cli_models():
     text = render_transcript([Message("system", "SYSTEM PROMPT"), Message("user", "Q"), Message("assistant", "A")])
     assert "SYSTEM PROMPT" not in text and text.endswith("### ASSISTANT\n")
     assert text.index("### USER\nQ") < text.index("### ASSISTANT\nA")
+
+
+def test_agent_accepts_a_bare_json_answer(db):
+    sql = "SELECT count(*) AS trees FROM street_trees WHERE status = 'Alive' AND borough = 'Queens'"
+    model = ScriptedModel([
+        call("run_sql", sql=sql),
+        json.dumps({"kind": "answer", "text": "Queens has 6 living street trees.", "sql": sql}, indent=2),
+    ])
+    result = Agent(model, db, mode="agent").ask("How many living street trees are in Queens?")
+    assert result.kind == "answer" and result.rows.rows == [(6,)]
+    assert [s.tool for s in result.steps] == ["run_sql", "answer"] and result.stopped is None
+    assert [s.bare_answer for s in result.steps] == [False, True]
+
+
+def test_bare_json_answer_goes_through_retry_checks(db):
+    model = ScriptedModel([
+        json.dumps({"kind": "answer", "text": "x", "sql": "SELECT nope FROM street_trees"}),
+        json.dumps({"kind": "decline", "text": "The data has no such column."}),
+    ])
+    result = Agent(model, db, mode="retry").ask("q")
+    assert result.retries == 1 and result.kind == "decline"
+    assert result.steps[0].bare_answer and result.steps[1].bare_answer
+
+
+def test_malformed_bare_answer_still_gets_the_format_nudge(db):
+    model = ScriptedModel(['{"kind": "answer", "text:": "There ref..."}'] * 2)
+    result = Agent(model, db, mode="agent", max_steps=2).ask("q")
+    assert result.kind == "none" and result.stopped == "no answer after 2 steps"
+    assert model.calls[-1][-1].content == "Reply with exactly one <tool_call> block."
+
+
+def test_bare_answer_flag_follows_the_final_answer_in_retry_mode(db):
+    model = ScriptedModel([
+        json.dumps({"kind": "answer", "text": "x", "sql": "SELECT nope FROM street_trees"}),
+        call("list_tables"),
+    ])
+    result = Agent(model, db, mode="retry", max_steps=1, max_retries=1).ask("q")
+    assert result.kind == "answer" and result.bare_answer
+
+
+def test_bare_answer_flag_resets_on_a_sql_fallback_after_retry(db):
+    model = ScriptedModel([
+        json.dumps({"kind": "answer", "text": "x", "sql": "SELECT nope FROM street_trees"}),
+        "```sql\nSELECT count(*) FROM street_trees\n```",
+    ])
+    result = Agent(model, db, mode="retry", max_retries=1).ask("q")
+    assert result.kind == "answer" and not result.bare_answer
