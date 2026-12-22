@@ -182,7 +182,8 @@ def run_eval(
     """
     agent = Agent(model, db, mode=mode)
     questions = list(questions)
-    done = _read_checkpoint(checkpoint, model.name, mode, question_set, [q.id for q in questions])
+    done = _read_checkpoint(checkpoint, model.name, mode, question_set,
+                            [q.id for q in questions], run)
     ckpt = None
     if checkpoint is not None:
         checkpoint.parent.mkdir(parents=True, exist_ok=True)
@@ -236,11 +237,12 @@ def run_eval(
 
 
 def _read_checkpoint(path: Path | None, model: str, mode: str, question_set: str,
-                     ids: list[str]) -> dict[str, dict[str, Any]]:
+                     ids: list[str], run: int = 0) -> dict[str, dict[str, Any]]:
     """Records already graded in a checkpoint file, by question id.
 
-    Refuses a checkpoint written for another model, mode or question set, or one holding
-    questions that aren't in this run. A last line cut off mid-write is dropped.
+    Refuses a checkpoint written for another model, mode, question set or run, or one
+    holding questions that aren't in this run. A last line cut off mid-write is dropped.
+    Questions whose model call failed are left out, so a resume asks them again.
     """
     if path is None or not path.exists():
         return {}
@@ -262,7 +264,10 @@ def _read_checkpoint(path: Path | None, model: str, mode: str, question_set: str
             header = obj["checkpoint"]
         elif "id" in obj:
             out[obj["id"]] = obj
-    want = {"model": model, "mode": mode, "question_set": question_set}
+    if header is None and not out:
+        path.write_text("")  # only a header cut off mid-write: start the file again
+        return {}
+    want = {"model": model, "mode": mode, "question_set": question_set, "run": run}
     if header is None or {k: header.get(k) for k in want} != want:
         raise ValueError(f"{path} was written for {header}, not {want}")
     extra = set(out) - set(ids)
@@ -274,7 +279,7 @@ def _read_checkpoint(path: Path | None, model: str, mode: str, question_set: str
         except json.JSONDecodeError:
             # Drop the partial line so the next append starts on a fresh line.
             path.write_text("\n".join(lines[:-1]) + "\n")
-    return out
+    return {i: r for i, r in out.items() if not r.get("error")}
 
 
 def summarize(records: list[dict[str, Any]], model: str, mode: str) -> dict[str, Any]:

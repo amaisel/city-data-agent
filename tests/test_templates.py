@@ -289,3 +289,19 @@ def test_checkpoint_drops_a_cut_off_last_line_and_refuses_another_config(db, tmp
         run_eval(ScriptedModel([]), db, qs, mode="agent", checkpoint=ckpt)
     with pytest.raises(ValueError, match="aren't in this run"):
         run_eval(ScriptedModel([]), db, qs[1:], mode="single", checkpoint=ckpt)
+
+
+def test_checkpoint_asks_failed_questions_again_and_restarts_a_cut_off_header(db, tmp_path):
+    qs = [q for q in load_questions(QUESTIONS) if q.id in ("q01", "q02")]
+    ckpt = tmp_path / "run.partial.jsonl"
+    # q01 answered, q02's model call failed (the scripted model has no reply left for it).
+    run_eval(ScriptedModel([_answer(qs[0])]), db, qs, mode="single", checkpoint=ckpt)
+    model = ScriptedModel([_answer(qs[1])])
+    records, _, _ = run_eval(model, db, qs, mode="single", checkpoint=ckpt)
+    assert len(model.calls) == 1 and not records[1].get("error")
+    with pytest.raises(ValueError, match="written for"):
+        run_eval(ScriptedModel([]), db, qs, mode="single", checkpoint=ckpt, run=1)
+    ckpt.write_text('{"checkpoint": {"model": "scr')
+    model = ScriptedModel([_answer(q) for q in qs])
+    run_eval(model, db, qs, mode="single", checkpoint=ckpt)
+    assert len(model.calls) == 2 and json.loads(ckpt.read_text().splitlines()[0])["checkpoint"]
