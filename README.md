@@ -161,7 +161,7 @@ Some wordings allow a second reading, and the grader accepts it: `also_accept` l
 
 ## Results
 
-First run on the real data, GPT-6.1 Terra through `llm`, December 2026. One run per mode.
+First run on the real data, GPT-6.1 Terra through `llm`, December 2026. One run per mode. The raw files are in [`results/first-runs/`](results/first-runs).
 
 | Model | Mode | Score | Level 1 | Level 2 | Level 3 | Mean seconds | Tokens in / out | Cost |
 |---|---|---|---|---|---|---|---|---|
