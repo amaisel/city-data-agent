@@ -135,6 +135,8 @@ def record(q: Question, result: Result, g: Grade, model: Model) -> dict[str, Any
         "input_tokens": result.input_tokens,
         "output_tokens": result.output_tokens,
         "cost_usd": cost_usd(model, result.input_tokens, result.output_tokens),
+        # False when a step had no token count: the tokens and cost are then a lower bound.
+        "usage_complete": result.usage_complete,
     }
 
 
@@ -175,7 +177,7 @@ def run_eval(
                    "passed": False, "miss": "no_answer", "detail": f"error: {e}", "kind": "none",
                    "text": "", "sql": None, "steps": 0, "retries": 0, "seconds": 0.0,
                    "input_tokens": None, "output_tokens": None, "cost_usd": None,
-                   "repaired_passed": False, "repaired": False, "error": True}
+                   "usage_complete": False, "repaired_passed": False, "repaired": False, "error": True}
         rec["run"] = run
         records.append(rec)
         if on_record:
@@ -200,9 +202,12 @@ def summarize(records: list[dict[str, Any]], model: str, mode: str) -> dict[str,
     by_level: dict[int, list[bool]] = defaultdict(list)
     for r in records:
         by_level[r["level"]].append(r["passed"])
-    costs = [r["cost_usd"] for r in records]
-    toks_in = [r["input_tokens"] for r in records]
-    toks_out = [r["output_tokens"] for r in records]
+    # One call without a token count (or a crashed question) must not wipe out the run's
+    # totals: sum what is known and say how many questions are missing from it.
+    costs = [r["cost_usd"] for r in records if r["cost_usd"] is not None]
+    toks_in = [r["input_tokens"] for r in records if r["input_tokens"] is not None]
+    toks_out = [r["output_tokens"] for r in records if r["output_tokens"] is not None]
+    unpriced = sum(1 for r in records if not r.get("usage_complete", r["cost_usd"] is not None))
     secs = [r["seconds"] for r in records]
     return {
         "model": model,
@@ -213,9 +218,10 @@ def summarize(records: list[dict[str, Any]], model: str, mode: str) -> dict[str,
         "by_level": {str(k): f"{sum(v)}/{len(v)}" for k, v in sorted(by_level.items())},
         "misses": dict(Counter(r["miss"] for r in records if r["miss"])),
         "mean_seconds": round(sum(secs) / len(secs), 2) if secs else None,
-        "input_tokens": None if None in toks_in else sum(toks_in),
-        "output_tokens": None if None in toks_out else sum(toks_out),
-        "cost_usd": None if None in costs else round(sum(costs), 4),
+        "input_tokens": sum(toks_in) if toks_in else None,
+        "output_tokens": sum(toks_out) if toks_out else None,
+        "cost_usd": round(sum(costs), 4) if costs else None,
+        "unpriced_questions": unpriced,
     }
 
 
@@ -239,11 +245,11 @@ def report_markdown(summaries: list[dict[str, Any]]) -> str:
     lines = ["| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
     for s in summaries:
         misses = ", ".join(f"{k} {v}" for k, v in Counter(s["misses"]).most_common(3)) or "none"
-        toks = (
-            f"{s['input_tokens']:,}/{s['output_tokens']:,}"
-            if s["input_tokens"] is not None and s["output_tokens"] is not None else "n/a"
-        )
-        cost = "n/a" if s["cost_usd"] is None else f"${s['cost_usd']:.3f}"
+        # With questions missing a token count the totals are lower bounds: mark them "at least".
+        low = "≥" if s.get("unpriced_questions") else ""
+        side = [f"{low}{n:,}" if n is not None else "n/a" for n in (s["input_tokens"], s["output_tokens"])]
+        toks = "n/a" if side == ["n/a", "n/a"] else "/".join(side)
+        cost = "n/a" if s["cost_usd"] is None else f"{low}${s['cost_usd']:.3f}"
         row = [s["model"], s["mode"], f"{s['passed']}/{s['questions']}"]
         row += [s["by_level"].get(lv, "-") for lv in levels]
         row += [str(s["mean_seconds"]), toks, cost, misses]
