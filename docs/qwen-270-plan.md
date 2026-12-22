@@ -23,7 +23,7 @@
 ## What will be reported, whichever way the numbers come out
 
 1. **The headline.** Qwen's single and agent scores, strict and format-repaired, each with the group-bootstrap 95% interval from `eval stats`.
-2. **Against the API models, paired on the same 270 questions.** These come from `eval stats --compare` run on a `results/qwen-270/compare/` directory holding exactly these files: the two Qwen files, the three gpt-oss-120b and three Luna single files named below, `oss-rerun2.jsonl` and the Luna agent file (not all of `results/ladder-regraded/`, which would pair Qwen agent with the first gpt-oss rerun), with Qwen's two files given their own labels the way `docs/oss-agent-rerun-2-plan.md` labels the gpt-oss runs:
+2. **Against the API models, paired on the same 270 questions.** These come from `eval stats --compare` run on a `results/qwen-270/compare/` directory holding exactly these files: the two Qwen files, the three gpt-oss-120b single files (`results/ladder-regraded/` 20261219-181808, 20261220-034930 and 20261220-040649 `-llm_oss-single-r*.jsonl`), the three Luna single files (same folder, 20261219-183844, 20261220-042812 and 20261220-044912 `-llm_luna-single-r*.jsonl`), `oss-rerun2.jsonl` and the Luna agent file (not all of `results/ladder-regraded/`, which would pair Qwen agent with the first gpt-oss rerun), with Qwen's two files given their own labels the way `docs/oss-agent-rerun-2-plan.md` labels the gpt-oss runs:
    - Qwen single against gpt-oss-120b single (its three regraded templates-p1 runs; each question's mean pass rate for the interval, its majority grade for McNemar) and against Luna single (three runs, same treatment);
    - Qwen agent against gpt-oss-120b's latest agent run (`results/oss-rerun-2/compare/oss-rerun2.jsonl`, not the first rerun `20261222-043429`, which also sits in `results/ladder-regraded/`) and against Luna agent (`results/ladder-regraded/20261220-004114-llm_luna-agent-r0.jsonl`).
 
@@ -31,16 +31,16 @@
    Strict pairs come from `eval stats --compare`. Repaired pairs come from `stats.compare(a, b, key="repaired_passed")` in the analysis script below.
 3. **Agent against single for Qwen itself.** The paired difference, interval and McNemar p, strict and format-repaired.
 4. **How much is format.** For each mode, the repaired-minus-strict difference on the same file. It is paired: a copy of the file with `passed` replaced by `repaired_passed` and its own label, compared with the strict file by `stats.compare`. Misses are split by cause with these rules, applied in order to each missed record:
-   - `repaired` is true: **unreadable answer**, split into repaired-to-pass and repaired-but-wrong;
+   - `repaired` is true: **unreadable answer**, split into repaired (unanswerable, not graded) when the question expects a clarify or decline, then repaired-to-pass and repaired-but-wrong;
    - `miss` is `no_answer` and `detail` starts with "no answer after": **ran out of steps** (agent);
    - `miss` is `no_answer` and `detail` starts with "error:": **timed out** if the text mentions a timeout, otherwise **crashed**;
-   - `miss` is `no_answer` otherwise: **unreadable tool call** if a stored reply contains `<tool_call>`, `to=` or a `{"name"` object, otherwise **prose reply**;
+   - `miss` is `no_answer` otherwise: **unreadable tool call** if a stored reply or the answer text matches `<tool_call>|\bto=\w|\{\s*"name"\s*:` (a Qwen tool tag, a harmony recipient, or a JSON object opening with "name"), otherwise **prose reply**;
    - `sql_error`: **wrong name** if `detail` contains "Binder Error" or "Catalog Error" (a column or table that doesn't exist), otherwise **other SQL error**. Format repair can't help either kind;
    - `wrong_values`, `wrong_row_count`, `wrong_order`: **wrong result**;
    - `answered_unanswerable` and `refused_answerable`: **wrong call on whether to answer**;
    - anything else (`no_sql`, `reference_error`): **other**.
 5. **By skill and by level,** with intervals (`eval stats`, then again with `--by level`). A skill with fewer than 10 groups is reported as counts only, without a rate. That is applied by hand, since the report prints a rate for every skill.
-6. **Speed.** Mean and median seconds per question for each mode on the Mac, leaving out crashed records (they store 0 seconds). The API models' times come from different hardware and a network, so they are given as context, not compared. Cost is $0 in API spend; electricity and the Mac's time aren't counted.
+6. **Speed.** Mean and median seconds per question for each mode on the Mac, leaving out records that ended in an error, crashes and timeouts alike (they store 0 seconds). The API models' times come from different hardware and a network, so they are given as context, not compared. Cost is $0 in API spend; electricity and the Mac's time aren't counted.
 
 All of items 2 to 4 that `eval stats` doesn't print (repaired pairs, run-for-run p-values, the cause split) come from one script, `scripts/qwen270_analysis.py`. It will be committed and tested on the gpt-oss-120b files before Qwen's result files are read.
 

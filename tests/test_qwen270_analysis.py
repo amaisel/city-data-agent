@@ -1,5 +1,6 @@
 """The Qwen 270 analysis script, tested on gpt-oss-120b files only (no Qwen results)."""
 import importlib.util
+import json
 from pathlib import Path
 
 import pytest
@@ -85,6 +86,7 @@ def synth(label, strict, repaired, n=100):
     (40, 90, "main reason"),
     (40, 60, "repair closes 33% of the gap"),
     (100, 100, "rule doesn't apply"),
+    (98, 98, "rule doesn't apply"),  # Qwen trails by 2, but the interval includes zero
 ])
 def test_format_rule_verdicts(q_strict, q_rep, want):
     lines = qa.format_rule(synth("qwen", q_strict, q_rep), synth("oss", 100, 100))
@@ -103,4 +105,39 @@ def test_partial_file_is_not_run(tmp_path, monkeypatch):
 def test_speed_leaves_out_crashes():
     cfg = qa.Config("m", "agent", "templates-p1",
                     runs=[[rec(id="a", seconds=10.0), rec(id="b", seconds=0.0, error=True)]])
-    assert qa.speed(cfg).startswith("mean 10.0 s") and "1 crashed" in qa.speed(cfg)
+    assert qa.speed(cfg).startswith("mean 10.0 s") and "1 error records" in qa.speed(cfg)
+
+
+def _write(tmp_path, name, records, summary):
+    f = tmp_path / name
+    f.write_text("\n".join(json.dumps(r) for r in records + ([{"summary": summary}] if summary else [])) + "\n")
+    return f
+
+
+def _standin_records():
+    lines = [json.loads(x) for x in STANDIN_AGENT.read_text().strip().splitlines()]
+    return lines[:-1], lines[-1]["summary"]
+
+
+def test_checkpoint_without_summary_is_not_run(tmp_path, monkeypatch):
+    monkeypatch.chdir(ROOT)
+    recs, _ = _standin_records()
+    single = qa.main(["--single", str(STANDIN_SINGLE), "--agent", str(_write(tmp_path, "c.jsonl", recs[:50], None))])
+    assert "Qwen agent: not run" in single and "## Qwen single" in single and "single: not run" not in single
+    empty = {"model": "", "mode": "", "questions": 50}
+    assert "Qwen agent: not run" in qa.main(["--agent", str(_write(tmp_path, "e.jsonl", recs[:50], empty))])
+
+
+def test_duplicate_ids_are_not_run(tmp_path, monkeypatch):
+    monkeypatch.chdir(ROOT)
+    recs, summary = _standin_records()
+    f = _write(tmp_path, "d.jsonl", recs[:-1] + recs[:1], summary)
+    assert "Qwen agent: not run" in qa.main(["--agent", str(f)])
+
+
+def test_wrong_question_set_is_refused(tmp_path, monkeypatch):
+    monkeypatch.chdir(ROOT)
+    recs, summary = _standin_records()
+    f = _write(tmp_path, "w.jsonl", recs, dict(summary, question_set="templates-only"))
+    with pytest.raises(SystemExit):
+        qa.main(["--agent", str(f)])

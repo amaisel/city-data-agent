@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import collections
+import json
 import re
 import statistics
 from pathlib import Path
@@ -54,15 +55,22 @@ def load(paths: list[Path], label: str, mode: str | None = None) -> Config:
 
 
 def load_qwen(path: Path, label: str, mode: str) -> Config | None:
-    """A Qwen file, or None when it is partial (the plan reports that mode as not run)."""
-    cfg = load([path], label, mode)
-    ids = [r["id"] for run in cfg.runs for r in run]
-    if cfg.question_set != "templates-p1":
-        raise SystemExit(f"{path}: question_set is {cfg.question_set!r}; fix the summary line first")
-    if len(cfg.runs) != 1 or len(ids) != N_QUESTIONS or len(set(ids)) != N_QUESTIONS:
-        print(f"{label}: {len(set(ids))} unique of {len(ids)} records, need {N_QUESTIONS}; treated as not run")
+    """A Qwen file, or None when it is partial (the plan reports that mode as not run).
+
+    Completeness is checked on the raw records first, so a checkpoint file with no
+    summary line, or the empty summary `eval regrade` gives one, counts as not run.
+    """
+    lines = [json.loads(x) for x in Path(path).read_text().splitlines() if x.strip()]
+    ids = [r["id"] for r in lines if "id" in r]
+    summaries = [r["summary"] for r in lines if "summary" in r]
+    if len(ids) != N_QUESTIONS or len(set(ids)) != N_QUESTIONS or len(summaries) != 1:
+        print(f"{label}: {len(set(ids))} unique ids in {len(ids)} records and {len(summaries)} summary lines,"
+              f" need {N_QUESTIONS} and 1; treated as not run")
         return None
-    return cfg
+    if summaries[0].get("question_set") != "templates-p1":
+        raise SystemExit(f"{path}: question_set is {summaries[0].get('question_set')!r};"
+                         " set it to templates-p1 in the summary line first")
+    return load([path], label, mode)
 
 
 def repaired_copy(cfg: Config) -> Config:
@@ -185,7 +193,7 @@ def speed(cfg: Config) -> str:
     if not secs:
         return "no timings"
     return (f"mean {statistics.mean(secs):.1f} s, median {statistics.median(secs):.1f} s, n = {len(secs)}"
-            f" ({left_out} crashed records left out)")
+            f" ({left_out} error records left out)")
 
 
 def mode_report(name: str, q: Config, refs: dict[str, Config]) -> list[str]:
