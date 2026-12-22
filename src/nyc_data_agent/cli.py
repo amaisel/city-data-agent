@@ -140,7 +140,7 @@ def _print_result(r: Result) -> None:
             print("\n" + r.rows.as_text())
         if r.sql_error:
             print(f"\nThe query failed: {r.sql_error}")
-    toks = f", {r.input_tokens:,} in / {r.output_tokens:,} out tokens" if r.input_tokens else ""
+    toks = f", {r.input_tokens:,} in / {r.output_tokens or 0:,} out tokens" if r.input_tokens else ""
     print(f"\n[{r.model}, {r.mode}, {len(r.steps)} steps, {r.seconds:.1f}s{toks}]")
 
 

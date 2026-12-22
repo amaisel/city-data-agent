@@ -36,6 +36,7 @@ class Config:
     question_set: str
     runs: list[list[dict[str, Any]]] = field(default_factory=list)
     costs: list[float | None] = field(default_factory=list)
+    unpriced: int = 0  # questions, over all runs, whose token counts are missing or partial
 
     @property
     def label(self) -> str:
@@ -72,6 +73,7 @@ def load_configs(paths: Iterable[Path]) -> list[Config]:
         cfg = configs.setdefault(key, Config(*key))
         cfg.runs.append(records)
         cfg.costs.append(summary.get("cost_usd"))
+        cfg.unpriced += summary.get("unpriced_questions") or 0
     return list(configs.values())
 
 
@@ -175,9 +177,12 @@ def report(configs: list[Config], by: str = "skill") -> str:
     for c in configs:
         cons = consistency(c)
         same, total = paraphrase_agreement(c)
-        passes = sum(r["passed"] for run in c.runs for r in run)
-        cost = None if None in c.costs else sum(c.costs)
-        per = "n/a" if cost is None or not passes else f"${cost / passes:.4f}"
+        known = [x for x in c.costs if x is not None]
+        # A run with no cost at all (older files) or with unpriced questions makes the total a lower bound.
+        low = "≥" if len(known) < len(c.costs) or c.unpriced else ""
+        # Divide by the passes of the runs that have a cost, so a run with no cost doesn't dilute it.
+        priced_passes = sum(r["passed"] for run, x in zip(c.runs, c.costs) if x is not None for r in run)
+        per = f"{low}${sum(known) / priced_passes:.4f}" if known and priced_passes else "n/a"
         cons_s = (f"{cons.get('always pass', 0)} / {cons.get('flips', 0)} / {cons.get('always miss', 0)}"
                   if cons else "one run")
         agree = f"{same}/{total}" if total else "n/a"
