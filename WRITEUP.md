@@ -1,6 +1,6 @@
 # Does a SQL agent need to explore? 5,400 graded answers on New York City open data
 
-*A short write-up of city-data-agent, December 2026. Setup and commands are in the [README](README.md). Raw results and statistics are on the branch [`checkpoint/ladder-runs`](https://github.com/amaisel/city-data-agent/tree/checkpoint/ladder-runs/results/ladder).*
+*A short write-up of city-data-agent, December 2026. Setup and commands are in the [README](README.md). Raw results and statistics are in [`results/ladder/`](results/ladder).*
 
 ## The question
 
@@ -30,7 +30,7 @@ Four Azure models through the `llm` CLI. Single mode was run three times on one 
 
 ## What I found
 
-**1. Exploring didn't pay for itself.** No model did significantly better in agent mode. Luna scored 2.6 points lower in agent mode (95% CI -0.6 to +5.8, single minus agent), which this sample can't tell apart from noise. Counting single mode by its majority grade over three runs, single mode got 16 right that agent mode missed, and agent mode got 5 that single mode missed (exact McNemar p = 0.03), but a three-run majority against one agent run favours single mode; compared run for run, p is 0.09 to 0.42. Twelve of Luna's 20 agent-mode misses ended with no answer. Sol gained one question. Agent mode took 3 to 8 times as long per question, and for Sol, the one agent run with complete token counts, it cost 1.5 times as much. On these questions, with a good schema in the prompt, one well-written query did as well as a conversation. Most of the set is one-table or one-join questions that the top models nearly all get right, so it can't show whether exploring helps on harder ones.
+**1. Exploring didn't pay for itself.** No model did significantly better in agent mode. Luna scored 2.6 points lower in agent mode (95% CI -0.6 to +5.8, single minus agent), which this sample can't tell apart from noise. Counting single mode by its majority grade over three runs, single mode got 16 right that agent mode missed, and agent mode got 5 that single mode missed (exact McNemar p = 0.03), but a three-run majority against one agent run favours single mode; compared run for run, p is 0.09 to 0.42. And half of Luna's 20 agent-mode misses were model calls that timed out after 300 seconds, not wrong answers. Leaving those 10 questions out of both modes, Luna scores 96.2% in agent mode and 95.3% in single mode, and the split is 6 to 5. Sol gained one question. Agent mode took 3 to 8 times as long per question, and for Sol, the one agent run with complete token counts, it cost 1.5 times as much. On these questions, with a good schema in the prompt, one well-written query did as well as a conversation. Most of the set is one-table or one-join questions that the top models nearly all get right, so it can't show whether exploring helps on harder ones.
 
 **2. The cheap model is the value pick, except on rates.** Luna is 3.3 points behind Sol (95% CI 1.7 to 5.2) at about an eighteenth of the cost per correct answer. Most of the gap is one skill: "per 1,000 residents" questions, where Luna scores 69% against Sol's 100% (18 question groups from three templates, three runs each). Most of those misses come from one join: its queries join the 311 and NYPD tables, which spell boroughs in capitals, straight to the population table, which uses title case, so boroughs silently drop out of the ranking. Sol adds `upper()`. The schema comments say how each table spells boroughs, so the next experiment is a one-line hint where the join happens.
 
@@ -47,6 +47,7 @@ The 60 hand-written questions couldn't show any of this. Three of Sol's four mis
 
 ## Limits
 
+- Thirteen agent-mode calls (10 Luna, 3 Terra) timed out after 300 seconds and count as misses in the results table.
 - Agent mode ran once per model, so its intervals are wider than single mode's, and comparing one agent run with single mode's three-run majority favours single mode.
 - The 270 groups come from 44 templates, and groups from one template tend to pass or miss together. Resampling templates instead of groups widens the intervals somewhat (Luna's single-minus-agent gap becomes -1.1 to +6.3).
 - Most templates are one-table or one-join questions. Even the hardest skills top out near 90 to 100% for the best models, so the set can't separate Terra from Sol (a gap of 0.6 points, p = 1).

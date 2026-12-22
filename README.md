@@ -16,10 +16,10 @@ The answer always comes with the query behind it and the rows it returned.
 
 First version, now run once on the real data.
 
-- **Works, tested:** the data loader, the read-only query layer, the agent loop in all three modes, both model backends' plumbing, the grader, the eval runner, the report and the web page. The tests build a small made-up database through the real load path and drive the agent with scripted models (116 tests, run in CI).
+- **Works, tested:** the data loader, the read-only query layer, the agent loop in all three modes, both model backends' plumbing, the grader, the eval runner, the report and the web page. The tests build a small made-up database through the real load path and drive the agent with scripted models (137 tests, run in CI).
 - **Loaded for real:** the first full load (December 2026) built 10.9 million 311 requests, 1.6 million NYPD complaints, 295,000 restaurant inspection rows, 684,000 street trees and 177 ZIP areas.
 - **First model results:** GPT-6.1 Terra has run all 60 questions in all three modes. See [Results](#results).
-- **Larger eval:** gpt-oss-120b, GPT-6 Luna, GPT-6.1 Terra and GPT-6.2 Sol on the 270 templated question groups, with repeats and rewordings. See the [write-up](WRITEUP.md).
+- **Larger eval:** gpt-oss-120b, GPT-6 Luna, GPT-6.1 Terra and GPT-6.2 Sol on the 270 templated question groups, with repeats and rewordings. See the [write-up](WRITEUP.md), and [docs/model-ladder.md](docs/model-ladder.md) for the run-by-run detail.
 - **Local model:** Qwen3.5-4B on a MacBook Air has run `single` mode on the 60 questions (20/60, 27/60 with format repair).
 - **Still to do:** a person still has to check the reference answers on the real data (`nyc-agent eval refs`).
 
@@ -178,7 +178,7 @@ What this does and doesn't show:
 - A strong API model finds the question set easy, and one call with the whole schema (`single`) did as well as letting the model explore, in a quarter of the time and half the cost. The set needs harder Level 2 questions to tell agent designs apart.
 - The reference answers haven't been checked by a person on the real data yet, so a few of these passes and misses may change.
 - Token counts and cost weren't recorded for the retry run.
-- The larger runs on the templated set (four models, repeats, rewordings) are in the [write-up](WRITEUP.md).
+- The larger runs on the templated set (four models, repeats, rewordings) are in the [write-up](WRITEUP.md); the setup, cost and raw files are described in [docs/model-ladder.md](docs/model-ladder.md).
 - Since this run, q42 and q52 ask for only the top borough, q48 asks for the share of crimes reported more than two days late (the median was 0 days), and q60's note no longer suggests answering. Rerun to update the table.
 
 ## Next
