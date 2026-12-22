@@ -88,11 +88,11 @@ def _parse_harmony(text: str) -> ToolCall | None:
         call = _parse_text_call(body)
         if call is not None:
             return call
-        m = _HARMONY_TO.search(header)
-        if m:
+        names = _HARMONY_TO.findall(header)  # the last to= is nearest the message
+        if names:
             args = _loads(body) if body.strip() else {}
             if isinstance(args, dict):
-                return ToolCall(m.group(1), args)
+                return ToolCall(names[-1], args)
     return None
 
 
