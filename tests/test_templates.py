@@ -201,6 +201,7 @@ def test_ambiguous_wordings_accept_the_other_reading(db):
     viol = qs["t17-violations-p0"]
     assert viol.also_accept == ("clarify",)
     assert qs["t17-felonies-p0"].also_accept == ()
+    assert qs["t17-violations-p2"].also_accept == ()  # this wording says NYPD
     ask = Result(question=viol.question, mode="single", model="m", kind="clarify",
                  text="NYPD or restaurant violations?", sql=None)
     assert grade(viol, ask, db).passed
@@ -217,6 +218,8 @@ def test_ambiguous_wordings_accept_the_other_reading(db):
     assert grade(plain, res, db).miss == "wrong_row_count"
     wrong_top = ranked.replace("ORDER BY n DESC", "ORDER BY n ASC")
     res.sql = wrong_top
+    assert not grade(by_borough, res, db).passed
+    res.sql = ranked.split(" ORDER BY")[0]  # right rows, but not ranked
     assert not grade(by_borough, res, db).passed
 
 

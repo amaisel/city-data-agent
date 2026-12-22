@@ -270,8 +270,14 @@ def _regrade(args: argparse.Namespace, db: Database) -> int:
             if g.passed != rec["passed"]:
                 changed.append(f"{rec['id']} {'pass' if rec['passed'] else 'miss'} -> "
                                f"{'pass' if g.passed else 'miss'}")
-            rec.update(passed=g.passed, miss=g.miss, detail=g.detail)
-            if not rec.get("repaired"):
+            rec.update(passed=g.passed, miss=g.miss,
+                       detail=rec.get("detail", "") if res.kind == "none" else g.detail)
+            if rec.get("repaired") and not g.passed and q.answerable:
+                fixed = Result(question=q.question, mode="", model="", kind="answer", text="",
+                               sql=rec.get("repaired_sql"))
+                rg = grade(q, fixed, db)
+                rec.update(repaired_passed=rg.passed, repaired_miss=rg.miss)
+            else:
                 rec["repaired_passed"] = g.passed
         old = next((r["summary"] for r in lines if "summary" in r), {})
         summary = {**old, **summarize(recs, model=old.get("model", ""), mode=old.get("mode", ""))}

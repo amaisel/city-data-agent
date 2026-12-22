@@ -99,7 +99,8 @@ def expand_templates(
                         "ordered": t.get("ordered", False),
                         "rel_tol": t.get("rel_tol", 1e-4),
                         "note": t.get("note", "").format(**values),
-                        "also_accept": also_accept,
+                        # A wording that already names the NYPD or police isn't ambiguous.
+                        "also_accept": [] if re.search(r"NYPD|police", wording) else also_accept,
                         "ranked_ok": i in t.get("ranked_ok_phrasings", []),
                     })
                 except KeyError as e:

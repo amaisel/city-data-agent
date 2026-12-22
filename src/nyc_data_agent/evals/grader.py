@@ -22,6 +22,7 @@ import datetime as dt
 import decimal
 import itertools
 import math
+import re
 from collections import Counter
 from dataclasses import dataclass
 from typing import Any
@@ -62,7 +63,7 @@ class Question:
     phrasing: int = 0
     # Readings the question's wording allows besides the reference one:
     # also_accept lists replies that also pass ("clarify" when the question is
-    # ambiguous); ranked_ok passes a ranked list whose first row is the
+    # ambiguous); ranked_ok passes a ranked list (a query with ORDER BY) whose first row is the
     # reference's single row ("..., by borough?" reads as "break it down").
     also_accept: tuple[str, ...] = ()
     ranked_ok: bool = False
@@ -105,7 +106,8 @@ def grade(question: Question, result: Result, db: Database) -> Grade:
     except QueryError as e:
         return Grade(False, "sql_error", str(e))
     g = compare(ref, got, ordered=question.ordered, rel_tol=question.rel_tol)
-    if not g.passed and question.ranked_ok and len(ref.rows) == 1 and len(got.rows) > 1:
+    ranked = bool(re.search(r"\border\s+by\b", result.sql, re.IGNORECASE))
+    if not g.passed and question.ranked_ok and ranked and len(ref.rows) == 1 and len(got.rows) > 1:
         top = dataclasses.replace(got, rows=got.rows[:1])
         if compare(ref, top, ordered=True, rel_tol=question.rel_tol).passed:
             return Grade(True)
