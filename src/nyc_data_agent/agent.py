@@ -100,6 +100,7 @@ class Result:
     retries: int = 0
     seconds: float = 0.0
     stopped: str | None = None  # why the loop ended early, if it did
+    bare_answer: bool = False  # the final answer came as bare JSON, not an answer tool call
 
     @property
     def input_tokens(self) -> int | None:
@@ -153,7 +154,7 @@ class Agent:
         start = time.monotonic()
         messages = [Message("system", self.system_prompt()), Message("user", question)]
         steps: list[Step] = []
-        final, stopped, retries = None, None, 0
+        final, stopped, retries, final_bare = None, None, 0, False
         limit = 1 if self.mode == "single" else self.max_steps
 
         while len(steps) < limit + retries:
@@ -188,6 +189,7 @@ class Agent:
             step.tool = call.name
             if call.name == "answer":
                 final = to_final(call)
+                final_bare = step.bare_answer
                 feedback = self._check(final) if self.mode == "retry" else None
                 if feedback and retries < self.max_retries:
                     retries += 1
@@ -220,6 +222,7 @@ class Agent:
             steps=steps,
             retries=retries,
             stopped=stopped,
+            bare_answer=final_bare,
         )
         if final.sql:
             try:

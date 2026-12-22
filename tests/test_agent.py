@@ -132,3 +132,12 @@ def test_malformed_bare_answer_still_gets_the_format_nudge(db):
     result = Agent(model, db, mode="agent", max_steps=2).ask("q")
     assert result.kind == "none" and result.stopped == "no answer after 2 steps"
     assert model.calls[-1][-1].content == "Reply with exactly one <tool_call> block."
+
+
+def test_bare_answer_flag_follows_the_final_answer_in_retry_mode(db):
+    model = ScriptedModel([
+        json.dumps({"kind": "answer", "text": "x", "sql": "SELECT nope FROM street_trees"}),
+        call("list_tables"),
+    ])
+    result = Agent(model, db, mode="retry", max_steps=1, max_retries=1).ask("q")
+    assert result.kind == "answer" and result.bare_answer

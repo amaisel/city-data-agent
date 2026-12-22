@@ -145,7 +145,7 @@ def record(q: Question, result: Result, g: Grade, model: Model) -> dict[str, Any
         # False when a step had no token count: the tokens and cost are then a lower bound.
         "usage_complete": result.usage_complete,
         # True when the final answer was bare JSON rather than an answer tool call.
-        "bare_answer": bool(result.steps) and result.steps[-1].bare_answer,
+        "bare_answer": result.bare_answer,
         # Every reply, so a later parser change can be checked against what the model wrote.
         **({"replies": [s.reply for s in result.steps]} if result.mode != "single" else {}),
     }
