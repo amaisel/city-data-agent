@@ -138,3 +138,30 @@ def test_bare_answer_from_real_gpt_oss_replies():
 ])
 def test_bare_answer_rejects_other_shapes(reply):
     assert parse_bare_answer(reply) is None
+
+
+def test_bare_answer_keeps_sql_on_any_kind_and_reads_an_upper_case_fence():
+    d = parse_bare_answer('{"kind": "Decline", "text": "No such data.", "sql": "SELECT 1"}')
+    assert d.kind == "decline" and d.sql == "SELECT 1"  # as to_final does for a wrapped call
+    assert parse_bare_answer('```JSON\n{"kind": "answer", "text": "x", "sql": "SELECT 1"}\n```').sql == "SELECT 1"
+
+
+def test_first_bare_answer_rewrites_only_unanswered_records(tmp_path):
+    import json
+
+    from nyc_data_agent.evals.bare import main
+
+    tool = '{"name": "run_sql", "arguments": {"sql": "SELECT 1"}}'
+    recs = [
+        {"id": "a", "kind": "none", "text": "", "sql": None, "replies": [tool, OSS_BARE_ANSWER, OSS_BARE_DECLINE]},
+        {"id": "b", "kind": "none", "text": "", "sql": None, "replies": [tool, OSS_BROKEN_KEY]},
+        {"id": "c", "kind": "none", "text": "", "sql": None, "error": True, "replies": [OSS_BARE_ANSWER]},
+        {"id": "d", "kind": "answer", "text": "y", "sql": "SELECT 2", "replies": [OSS_BARE_DECLINE]},
+        {"summary": {"model": "m"}},
+    ]
+    src, dst = tmp_path / "in.jsonl", tmp_path / "out.jsonl"
+    src.write_text("".join(json.dumps(r) + "\n" for r in recs))
+    assert main([str(src), str(dst)]) == 0
+    out = [json.loads(x) for x in dst.read_text().splitlines()]
+    assert out[0]["kind"] == "answer" and out[0]["bare_answer"] and out[0]["sql"].startswith("SELECT COUNT(*)")
+    assert out[1:] == recs[1:]

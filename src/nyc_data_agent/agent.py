@@ -83,6 +83,7 @@ class Step:
     seconds: float = 0.0
     input_tokens: int | None = None
     output_tokens: int | None = None
+    bare_answer: bool = False  # the answer came as bare JSON, not an answer tool call
 
 
 @dataclass
@@ -170,6 +171,7 @@ class Agent:
             if bare is not None:
                 # The answer tool's arguments without the tool-call wrapper (gpt-oss does this).
                 call = ToolCall("answer", {"kind": bare.kind, "text": bare.text, "sql": bare.sql})
+                step.bare_answer = True
 
             if call is None:
                 sql = sql_from_text(completion.text)

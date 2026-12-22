@@ -143,7 +143,7 @@ def sql_from_text(text: str) -> str | None:
 _ANSWER_KEYS = {"kind", "text", "sql"}
 _WRAPPED = re.compile(
     r"^(?:```(?:json)?\s*(?P<fence>\{.*\})\s*```|<answer>\s*(?P<tag>\{.*\})\s*(?:</answer>)?)$",
-    re.DOTALL,
+    re.DOTALL | re.IGNORECASE,
 )
 
 
@@ -172,7 +172,7 @@ def parse_bare_answer(text: str) -> FinalAnswer | None:
         return None
     if kind != "answer" and not body.strip():
         return None
-    return FinalAnswer(kind=kind, text=body, sql=sql if kind == "answer" else None)
+    return FinalAnswer(kind=kind, text=body, sql=sql)
 
 
 def to_final(call: ToolCall) -> FinalAnswer:

@@ -114,6 +114,7 @@ def test_agent_accepts_a_bare_json_answer(db):
     result = Agent(model, db, mode="agent").ask("How many living street trees are in Queens?")
     assert result.kind == "answer" and result.rows.rows == [(6,)]
     assert [s.tool for s in result.steps] == ["run_sql", "answer"] and result.stopped is None
+    assert [s.bare_answer for s in result.steps] == [False, True]
 
 
 def test_bare_json_answer_goes_through_retry_checks(db):
@@ -122,7 +123,8 @@ def test_bare_json_answer_goes_through_retry_checks(db):
         json.dumps({"kind": "decline", "text": "The data has no such column."}),
     ])
     result = Agent(model, db, mode="retry").ask("q")
-    assert result.retries == 1 and result.kind == "decline" and result.sql is None
+    assert result.retries == 1 and result.kind == "decline"
+    assert result.steps[0].bare_answer and result.steps[1].bare_answer
 
 
 def test_malformed_bare_answer_still_gets_the_format_nudge(db):
