@@ -59,6 +59,9 @@ def main(argv: list[str] | None = None) -> int:
     rp.add_argument("--seed", type=int, default=0, help="random seed for --sample (default 0)")
     rp.add_argument("--repeats", type=int, default=1,
                     help="run the whole set this many times, one result file per run")
+    rp.add_argument("--checkpoint", type=Path,
+                    help="append each graded question here and skip those already in it, so "
+                         "the same command resumes a stopped run (one run only)")
     sp = esub.add_parser("report", help="summarize result files as a markdown table")
     sp.add_argument("files", nargs="*", type=Path)
     tp = esub.add_parser("stats", help="confidence intervals, consistency and paired comparisons")
@@ -209,13 +212,16 @@ def _eval_run(args: argparse.Namespace, db: Database) -> int:
             mark += ", passes after format repair"
         print(f"{rec['id']} L{rec['level']} {mark}  {rec['seconds']:.1f}s", flush=True)
 
+    if args.checkpoint and args.repeats > 1:
+        print("--checkpoint works with one run at a time; leave out --repeats.")
+        return 2
     model = _model(args)
     summaries = []
     for run in range(args.repeats):
         if args.repeats > 1:
             print(f"--- run {run + 1} of {args.repeats}")
         _, summary, path = run_eval(model, db, questions, args.mode, args.out, on_record=show,
-                                    run=run, question_set=qset)
+                                    run=run, question_set=qset, checkpoint=args.checkpoint)
         summaries.append(summary)
         print(f"Wrote {path}")
     print()
