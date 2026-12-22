@@ -141,3 +141,12 @@ def test_bare_answer_flag_follows_the_final_answer_in_retry_mode(db):
     ])
     result = Agent(model, db, mode="retry", max_steps=1, max_retries=1).ask("q")
     assert result.kind == "answer" and result.bare_answer
+
+
+def test_bare_answer_flag_resets_on_a_sql_fallback_after_retry(db):
+    model = ScriptedModel([
+        json.dumps({"kind": "answer", "text": "x", "sql": "SELECT nope FROM street_trees"}),
+        "```sql\nSELECT count(*) FROM street_trees\n```",
+    ])
+    result = Agent(model, db, mode="retry", max_retries=1).ask("q")
+    assert result.kind == "answer" and not result.bare_answer

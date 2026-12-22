@@ -179,6 +179,7 @@ class Agent:
                 if self.mode == "single" or sql:
                     # Treat a bare reply as the answer rather than spend a turn on format.
                     final = FinalAnswer("answer" if sql else "none", completion.text, sql)
+                    final_bare = False
                     self._emit(step)
                     break
                 step.observation = "Reply with exactly one <tool_call> block."

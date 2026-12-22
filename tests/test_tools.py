@@ -161,7 +161,7 @@ def test_first_bare_answer_rewrites_only_unanswered_records(tmp_path):
     ]
     src, dst = tmp_path / "in.jsonl", tmp_path / "out.jsonl"
     src.write_text("".join(json.dumps(r) + "\n" for r in recs))
-    assert main([str(src), str(dst)]) == 0
+    assert main([str(src), str(dst), "--rewrite"]) == 0
     out = [json.loads(x) for x in dst.read_text().splitlines()]
     assert out[0]["kind"] == "answer" and out[0]["bare_answer"] and out[0]["sql"].startswith("SELECT COUNT(*)")
     assert out[1:] == recs[1:]
@@ -176,6 +176,8 @@ def test_bare_label_and_keep(tmp_path):
             {"summary": {"model": "llm:oss", "mode": "agent"}}]
     src, dst = tmp_path / "in.jsonl", tmp_path / "out.jsonl"
     src.write_text("".join(json.dumps(r) + "\n" for r in recs))
-    main([str(src), str(dst), "--label", "oss-rerun1", "--keep"])
+    main([str(src), str(dst), "--label", "oss-rerun1"])
     out = [json.loads(x) for x in dst.read_text().splitlines()]
     assert out[0] == recs[0] and out[1]["summary"] == {"model": "oss-rerun1", "mode": "agent"}
+    src.write_text(json.dumps(recs[0]) + "\n")
+    assert main([str(src), str(dst), "--label", "x"]) == 1
