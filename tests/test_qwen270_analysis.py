@@ -24,7 +24,13 @@ def rec(**kw):
     (rec(miss="no_answer", detail="no answer after 10 steps"), "ran out of steps"),
     (rec(miss="no_answer", detail="error: Command timed out after 300 seconds"), "timed out"),
     (rec(miss="no_answer", detail="error: llm failed (1): blocked"), "crashed"),
-    (rec(miss="no_answer", replies=['<tool_call>{"name": "run_sql"'] ), "unreadable tool call"),
+    (rec(miss="no_answer", replies=['<tool_call>{"name": "run_sql"']), "unreadable tool call"),
+    (rec(miss="no_answer", replies=['{\n  "name": "list_tables",\n  "arguments": {}}']), "unreadable tool call"),
+    (rec(miss="no_answer", replies=["<|channel|>commentary to=run_sql code"]), "unreadable tool call"),
+    (rec(miss="no_answer", replies=['Rows: [{"zip": 1, "name": "Bronx"}] so about 12.']), "prose reply"),
+    (rec(miss="answered_unanswerable", expect="clarify", repaired=True),
+     "unreadable answer, repaired (unanswerable, not graded)"),
+    (rec(miss="no_sql"), "other (no_sql, reference_error and the like)"),
     (rec(miss="no_answer", replies=["The answer is about 12."]), "prose reply"),
     (rec(miss="sql_error", detail="Binder Error: column foo"), "wrong name"),
     (rec(miss="sql_error", detail="Catalog Error: table bar"), "wrong name"),
@@ -66,3 +72,35 @@ def test_main_single_only(monkeypatch, capsys):
     monkeypatch.chdir(ROOT)
     text = qa.main(["--single", str(STANDIN_SINGLE)])
     assert "Qwen agent: not run" in text
+
+
+def synth(label, strict, repaired, n=100):
+    """n questions; the first `strict` pass strict, the first `repaired` pass after repair."""
+    run = [rec(id=f"q{i}", passed=i < strict, repaired_passed=i < max(strict, repaired),
+               repaired=strict <= i < repaired) for i in range(n)]
+    return qa.Config(label, "single", "templates-p1", runs=[run])
+
+
+@pytest.mark.parametrize("q_strict, q_rep, want", [
+    (40, 90, "main reason"),
+    (40, 60, "repair closes 33% of the gap"),
+    (100, 100, "rule doesn't apply"),
+])
+def test_format_rule_verdicts(q_strict, q_rep, want):
+    lines = qa.format_rule(synth("qwen", q_strict, q_rep), synth("oss", 100, 100))
+    assert want in lines[-1]
+
+
+def test_partial_file_is_not_run(tmp_path, monkeypatch):
+    monkeypatch.chdir(ROOT)
+    lines = STANDIN_AGENT.read_text().strip().splitlines()
+    part = tmp_path / "partial.jsonl"
+    part.write_text("\n".join(lines[:100] + lines[-1:]) + "\n")
+    text = qa.main(["--agent", str(part)])
+    assert "Qwen agent: not run" in text
+
+
+def test_speed_leaves_out_crashes():
+    cfg = qa.Config("m", "agent", "templates-p1",
+                    runs=[[rec(id="a", seconds=10.0), rec(id="b", seconds=0.0, error=True)]])
+    assert qa.speed(cfg).startswith("mean 10.0 s") and "1 crashed" in qa.speed(cfg)

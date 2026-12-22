@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import collections
+import re
 import statistics
 from pathlib import Path
 from typing import Any
@@ -31,9 +32,12 @@ OSS_AGENT = [Path("results/oss-rerun-2/compare/oss-rerun2.jsonl")]
 LUNA_AGENT = [LR / "20261220-004114-llm_luna-agent-r0.jsonl"]
 
 CAUSES = ["unreadable answer, repaired to pass", "unreadable answer, repaired but wrong",
+          "unreadable answer, repaired (unanswerable, not graded)",
           "ran out of steps", "timed out", "crashed", "unreadable tool call", "prose reply",
           "wrong name", "other SQL error", "wrong result", "wrong call on whether to answer",
-          "other"]
+          "other (no_sql, reference_error and the like)"]
+N_QUESTIONS = 270
+_TOOL_CALL = re.compile(r'<tool_call>|\bto=\w|\{\s*"name"\s*:')
 
 
 def load(paths: list[Path], label: str, mode: str | None = None) -> Config:
@@ -47,6 +51,18 @@ def load(paths: list[Path], label: str, mode: str | None = None) -> Config:
         print(f"WARNING: {label} question sets are {sorted(sets)}, not templates-p1")
     first = cfgs[0]
     return Config(label, mode or first.mode, first.question_set, runs=runs)
+
+
+def load_qwen(path: Path, label: str, mode: str) -> Config | None:
+    """A Qwen file, or None when it is partial (the plan reports that mode as not run)."""
+    cfg = load([path], label, mode)
+    ids = [r["id"] for run in cfg.runs for r in run]
+    if cfg.question_set != "templates-p1":
+        raise SystemExit(f"{path}: question_set is {cfg.question_set!r}; fix the summary line first")
+    if len(cfg.runs) != 1 or len(ids) != N_QUESTIONS or len(set(ids)) != N_QUESTIONS:
+        print(f"{label}: {len(set(ids))} unique of {len(ids)} records, need {N_QUESTIONS}; treated as not run")
+        return None
+    return cfg
 
 
 def repaired_copy(cfg: Config) -> Config:
@@ -68,8 +84,7 @@ def one_run(cfg: Config, i: int) -> Config:
 
 def _has_tool_call(r: dict[str, Any]) -> bool:
     texts = list(r.get("replies") or []) + [r.get("text") or ""]
-    return any("<tool_call>" in t or "to=" in t or '{"name"' in t.replace(" ", "")
-               or '"name":' in t for t in texts)
+    return any(_TOOL_CALL.search(t) for t in texts)
 
 
 def cause(r: dict[str, Any]) -> str | None:
@@ -78,6 +93,9 @@ def cause(r: dict[str, Any]) -> str | None:
         return None
     miss, detail = r.get("miss"), (r.get("detail") or "")
     if r.get("repaired"):
+        if r.get("expect", "answer") != "answer":
+            # eval regrade copies passed into repaired_passed for unanswerable questions.
+            return "unreadable answer, repaired (unanswerable, not graded)"
         return ("unreadable answer, repaired to pass" if r.get("repaired_passed")
                 else "unreadable answer, repaired but wrong")
     if miss == "no_answer":
@@ -93,7 +111,7 @@ def cause(r: dict[str, Any]) -> str | None:
         return "wrong result"
     if miss in ("answered_unanswerable", "refused_answerable"):
         return "wrong call on whether to answer"
-    return "other"
+    return "other (no_sql, reference_error and the like)"
 
 
 def causes(cfg: Config) -> collections.Counter:
@@ -161,10 +179,13 @@ def skills(cfg: Config) -> list[str]:
 
 
 def speed(cfg: Config) -> str:
-    secs = [r["seconds"] for run in cfg.runs for r in run if r.get("seconds") is not None]
+    recs = [r for run in cfg.runs for r in run]
+    secs = [r["seconds"] for r in recs if r.get("seconds") is not None and not r.get("error")]
+    left_out = sum(1 for r in recs if r.get("error"))
     if not secs:
         return "no timings"
-    return f"mean {statistics.mean(secs):.1f} s, median {statistics.median(secs):.1f} s, n = {len(secs)}"
+    return (f"mean {statistics.mean(secs):.1f} s, median {statistics.median(secs):.1f} s, n = {len(secs)}"
+            f" ({left_out} crashed records left out)")
 
 
 def mode_report(name: str, q: Config, refs: dict[str, Config]) -> list[str]:
@@ -204,13 +225,15 @@ def main(argv: list[str] | None = None) -> str:
     out: list[str] = ["# Qwen3.5-4B on templates-p1: plan items 2 to 4"]
     qs = qa = None
     if args.single:
-        qs = load([args.single], f"{args.label}-single", "single")
+        qs = load_qwen(args.single, f"{args.label}-single", "single")
+    if qs:
         refs = {"oss": load(OSS_SINGLE, "oss-single"), "luna": load(LUNA_SINGLE, "luna-single")}
         out += mode_report("single", qs, refs)
     else:
         out.append("\n## Qwen single: not run")
     if args.agent:
-        qa = load([args.agent], f"{args.label}-agent", "agent")
+        qa = load_qwen(args.agent, f"{args.label}-agent", "agent")
+    if qa:
         refs = {"oss": load(OSS_AGENT, "oss-agent"), "luna": load(LUNA_AGENT, "luna-agent")}
         out += mode_report("agent", qa, refs)
     else:
