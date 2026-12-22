@@ -58,8 +58,45 @@ _FENCE = re.compile(r"```(?:json)?\s*(\{.*?\})\s*```", re.DOTALL)
 _SQL_FENCE = re.compile(r"```sql\s*(.*?)```", re.DOTALL | re.IGNORECASE)
 
 
+# gpt-oss models sometimes fall back to their native "harmony" call format, e.g.
+#   <|channel|>commentary to=functions.run_sql <|constrain|>json<|message|>{...}<|call|>
+#   <|channel|>commentary<|message|>{"name": "list_tables", "arguments": {}}<|call|>
+# A message body that is itself a {"name", "arguments"} call wins; otherwise the tool is
+# the "to=" name in the segment's header. The namespace before the dot (functions,
+# repo_browser, ...) is ignored.
+_HARMONY_TO = re.compile(r"to=(?:[\w-]+\.)?(\w+)")
+_HARMONY_END = re.compile(r"<\|(?:call|end|return)\|>")
+
+
 def parse_tool_call(text: str) -> ToolCall | None:
-    """The first tool call in a model's reply, or None."""
+    """The first tool call in a model's reply, or None.
+
+    A <tool_call> block, a ```json fence or a bare JSON reply is read first; otherwise the
+    first harmony segment that holds a call.
+    """
+    call = _parse_text_call(text)
+    if call is not None:
+        return call
+    return _parse_harmony(text)
+
+
+def _parse_harmony(text: str) -> ToolCall | None:
+    parts = text.split("<|message|>")
+    for before, after in zip(parts, parts[1:]):
+        header = _HARMONY_END.split(before)[-1]
+        body = _HARMONY_END.split(after, maxsplit=1)[0]
+        call = _parse_text_call(body)
+        if call is not None:
+            return call
+        names = _HARMONY_TO.findall(header)  # the last to= is nearest the message
+        if names:
+            args = _loads(body) if body.strip() else {}
+            if isinstance(args, dict):
+                return ToolCall(names[-1], args)
+    return None
+
+
+def _parse_text_call(text: str) -> ToolCall | None:
     candidates = [m.group(1) for m in _BLOCK.finditer(text)]
     candidates += [m.group(1) for m in _FENCE.finditer(text)]
     stripped = text.strip()
