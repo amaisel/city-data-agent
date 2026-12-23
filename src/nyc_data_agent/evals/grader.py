@@ -2,7 +2,7 @@
 
 An answer passes when the agent's rows hold the reference rows:
 
-- same number of rows;
+- complete (not truncated) query results with the same number of rows;
 - every reference column matches some agent column (extra agent columns are fine,
   column names and order don't matter);
 - values match after normalizing: numbers within tolerance, dates as ISO strings,
@@ -122,7 +122,8 @@ def grade(question: Question, result: Result, db: Database) -> Grade:
         return Grade(False, "sql_error", str(e))
     g = compare(ref, got, ordered=question.ordered, rel_tol=question.rel_tol)
     ranked = bool(re.search(r"\border\s+by\b", result.sql, re.IGNORECASE))
-    if not g.passed and question.ranked_ok and ranked and len(ref.rows) == 1 and len(got.rows) > 1:
+    if (not g.passed and question.ranked_ok and ranked and not ref.truncated
+            and not got.truncated and len(ref.rows) == 1 and len(got.rows) > 1):
         top = dataclasses.replace(got, rows=got.rows[:1])
         if compare(ref, top, ordered=True, rel_tol=question.rel_tol).passed:
             return Grade(True)
@@ -130,6 +131,10 @@ def grade(question: Question, result: Result, db: Database) -> Grade:
 
 
 def compare(ref: QueryResult, got: QueryResult, ordered: bool, rel_tol: float) -> Grade:
+    if ref.truncated:
+        return Grade(False, "reference_error", "reference query exceeded the grading row limit")
+    if got.truncated:
+        return Grade(False, "wrong_row_count", "agent query exceeded the grading row limit")
     if len(ref.rows) != len(got.rows):
         return Grade(False, "wrong_row_count", f"expected {len(ref.rows)} rows, got {len(got.rows)}")
     if not ref.rows:
@@ -222,6 +227,19 @@ def _rows_equal(a: list[tuple], b: list[tuple], rel_tol: float, ordered: bool) -
     if not ordered:
         a = sorted(a, key=lambda r: tuple(_sort_key(v) for v in r))
         b = sorted(b, key=lambda r: tuple(_sort_key(v) for v in r))
-    return all(
-        all(_eq(x, y, rel_tol) for x, y in zip(ra, rb)) for ra, rb in zip(a, b)
-    )
+    def aligned_equal(left: list[tuple], right: list[tuple]) -> bool:
+        return all(
+            all(_eq(x, y, rel_tol) for x, y in zip(ra, rb)) for ra, rb in zip(left, right)
+        )
+
+    if aligned_equal(a, b):
+        return True
+    if ordered:
+        return False
+    # Numeric and text columns can represent the same values (e.g. ZIP codes)
+    # but sort differently: 2 < 10 numerically, "10" < "2" lexically.
+    # Try a shared text ordering without relaxing the cell equality check.
+    def text_key(row: tuple) -> tuple:
+        return tuple((v is not None, _text(v)) for v in row)
+
+    return aligned_equal(sorted(a, key=text_key), sorted(b, key=text_key))

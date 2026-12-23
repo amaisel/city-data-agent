@@ -87,3 +87,27 @@ def test_a_dated_answer_can_pass_a_question_to_ask_about(db):
     no_date.text = "They went down."
     assert grade(q, no_date, db).miss == "answered_unanswerable"
     assert grade(q, make_result("clarify"), db).passed
+
+
+def test_unordered_rows_with_numeric_text_sort_differently():
+    ref = qr(["id", "name"], [(2, "a"), (10, "b")])
+    got = qr(["id", "name"], [("10", "b"), ("2", "a")])
+    assert compare(ref, got, ordered=False, rel_tol=1e-4).passed
+    assert compare(ref, got, ordered=True, rel_tol=1e-4).miss == "wrong_order"
+
+
+def test_truncated_reference_cannot_pass():
+    ref = QueryResult(columns=["id"], rows=[(1,)], truncated=True, seconds=0.0)
+    assert compare(ref, qr(["id"], [(1,)]), False, 1e-4).miss == "reference_error"
+
+
+def test_truncated_agent_result_cannot_pass():
+    got = QueryResult(columns=["id"], rows=[(1,)], truncated=True, seconds=0.0)
+    assert compare(qr(["id"], [(1,)]), got, False, 1e-4).miss == "wrong_row_count"
+
+
+def test_ranked_ok_cannot_override_truncation(db):
+    q = Question("ranked", 2, "first number?", expect="answer",
+                 sql="SELECT 0 AS n", ranked_ok=True)
+    got = make_result("answer", "SELECT range AS n FROM range(10001) ORDER BY n")
+    assert grade(q, got, db).miss == "wrong_row_count"
