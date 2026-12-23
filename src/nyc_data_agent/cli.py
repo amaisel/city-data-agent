@@ -45,6 +45,9 @@ def main(argv: list[str] | None = None) -> int:
     wp.add_argument("--host", default="127.0.0.1",
                     help="address to listen on (default 127.0.0.1; the page has no login)")
     wp.add_argument("--port", type=int, default=8000)
+    wp.add_argument("--allow-host", action="append", default=[], metavar="NAME",
+                    help="another name the page is opened under, e.g. a Tailscale name (repeatable; "
+                         "IP addresses, localhost and this machine's name always work)")
 
     ep = sub.add_parser("eval", help="run, report or inspect the question set")
     esub = ep.add_subparsers(dest="eval_cmd", required=True)
@@ -177,7 +180,7 @@ def _ask(args: argparse.Namespace, db: Database) -> int:
 def _serve(args: argparse.Namespace, db: Database) -> int:
     from nyc_data_agent.web import make_server
 
-    server = make_server(Agent(_model(args), db, mode=args.mode), args.host, args.port)
+    server = make_server(Agent(_model(args), db, mode=args.mode), args.host, args.port, args.allow_host)
     if args.host not in ("127.0.0.1", "localhost", "::1"):
         print(f"Listening on {args.host}. The page has no login, so anyone who can reach it can ask questions.",
               file=sys.stderr)
