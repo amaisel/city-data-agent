@@ -4,7 +4,7 @@ Run on 2026-12-19 and 2026-12-20. This compares four models on the same question
 
 Raw results are in `results/ladder/` (one `.jsonl` per run). `stats.md` and `stats-by-level.md` are the full output of `eval stats --compare`. `run.sh` is the script that ran the ladder.
 
-*Update, 2026-12-22: the scores on this page are the original grades. After three question fixes, every stored answer was graded again (no model calls), and gpt-oss-120b's agent run was replaced by a rerun with the native-format parser from PR #8. The regraded results and statistics are in `results/ladder-regraded/`, and the current numbers are in the [write-up](../WRITEUP.md).*
+*Update, 2026-12-22: the scores on this page are the original grades. After three question fixes, every stored answer was graded again (no model calls), and gpt-oss-120b's agent run was replaced by a rerun with the native-format parser from PR #8. The regraded results and statistics are in `results/ladder-regraded/`, and the current numbers are in the [write-up](../WRITEUP.md). On 2026-12-23 a fourth fix left out the rodent-increase group (t09-rodent), whose premise was false, so the regraded files hold 269 groups.*
 
 ## What ran
 

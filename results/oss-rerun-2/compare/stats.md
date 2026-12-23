@@ -1,17 +1,17 @@
 | Model / mode | Set | Runs | Questions | Score (95% CI) | Format-repaired | Always pass / flips / always miss | Wordings agree | Cost per correct |
 |---|---|---|---|---|---|---|---|---|
-| llm:oss / single | templates-p1 | 3 | 270 | 79.1% (74.7% to 83.2%) | 79.4% | 190 / 41 / 39 | n/a | $0.0007 |
-| oss-rerun1-bare / agent | templates-p1 | 1 | 270 | 69.3% (63.3% to 74.4%) | 69.3% | one run | n/a | ≥$0.0030 |
-| oss-rerun1 / agent | templates-p1 | 1 | 270 | 47.4% (41.5% to 53.3%) | 47.4% | one run | n/a | ≥$0.0044 |
-| oss-rerun2 / agent | templates-p1 | 1 | 270 | 71.5% (65.9% to 76.7%) | 71.5% | one run | n/a | ≥$0.0017 |
-| oss-run0 / agent | templates-p1 | 1 | 270 | 12.2% (8.5% to 16.3%) | 12.2% | one run | n/a | ≥$0.0138 |
+| llm:oss / single | templates-p1 | 3 | 269 | 79.3% (74.7% to 83.4%) | 79.6% | 190 / 40 / 39 | n/a | $0.0007 |
+| oss-rerun1-bare / agent | templates-p1 | 1 | 269 | 69.5% (63.9% to 74.7%) | 69.5% | one run | n/a | ≥$0.0030 |
+| oss-rerun1 / agent | templates-p1 | 1 | 269 | 47.6% (41.6% to 53.5%) | 47.6% | one run | n/a | ≥$0.0044 |
+| oss-rerun2 / agent | templates-p1 | 1 | 269 | 71.7% (66.2% to 77.0%) | 71.7% | one run | n/a | ≥$0.0017 |
+| oss-run0 / agent | templates-p1 | 1 | 269 | 12.3% (8.6% to 16.4%) | 12.3% | one run | n/a | ≥$0.0138 |
 
 By skill (score, 95% CI):
 
 | skill | llm:oss / single | oss-rerun1-bare / agent | oss-rerun1 / agent | oss-rerun2 / agent | oss-run0 / agent |
 |---|---|---|---|---|---|
 | ambiguous | 100.0% (100.0% to 100.0%) | 83.3% (58.3% to 100.0%) | 83.3% (58.3% to 100.0%) | 75.0% (50.0% to 100.0%) | 75.0% (50.0% to 100.0%) |
-| change | 70.8% (45.8% to 91.7%) | 87.5% (62.5% to 100.0%) | 75.0% (37.5% to 100.0%) | 62.5% (25.0% to 87.5%) | 0.0% (0.0% to 0.0%) |
+| change | 76.2% (47.6% to 95.2%) | 100.0% (100.0% to 100.0%) | 85.7% (57.1% to 100.0%) | 71.4% (42.9% to 100.0%) | 0.0% (0.0% to 0.0%) |
 | count | 92.4% (87.7% to 96.7%) | 80.4% (71.7% to 88.0%) | 46.7% (37.0% to 57.6%) | 75.0% (65.2% to 83.7%) | 5.4% (1.1% to 9.8%) |
 | date_math | 27.8% (13.0% to 48.1%) | 77.8% (55.6% to 94.4%) | 50.0% (27.8% to 72.2%) | 83.3% (66.7% to 100.0%) | 11.1% (0.0% to 27.8%) |
 | dedup | 64.4% (44.4% to 82.2%) | 80.0% (60.0% to 100.0%) | 60.0% (33.3% to 86.7%) | 80.0% (60.0% to 100.0%) | 0.0% (0.0% to 0.0%) |
@@ -25,21 +25,21 @@ By skill (score, 95% CI):
 
 Misses by label (all runs pooled):
 
-- llm:oss / single: wrong_values 59, sql_error 46, wrong_row_count 43, refused_answerable 11, no_answer 9, answered_unanswerable 1. Passes after format repair: 2.
-- oss-rerun1-bare / agent: no_answer 34, refused_answerable 13, answered_unanswerable 12, wrong_values 10, wrong_row_count 9, sql_error 4, wrong_order 1. Passes after format repair: 0.
-- oss-rerun1 / agent: no_answer 110, answered_unanswerable 10, refused_answerable 8, wrong_values 7, wrong_row_count 6, wrong_order 1. Passes after format repair: 0.
-- oss-rerun2 / agent: no_answer 39, wrong_values 12, sql_error 12, refused_answerable 6, wrong_row_count 5, answered_unanswerable 3. Passes after format repair: 0.
-- oss-run0 / agent: no_answer 226, sql_error 4, answered_unanswerable 4, refused_answerable 2, wrong_values 1. Passes after format repair: 0.
+- llm:oss / single: wrong_values 57, sql_error 46, wrong_row_count 43, refused_answerable 11, no_answer 9, answered_unanswerable 1. Passes after format repair: 2.
+- oss-rerun1-bare / agent: no_answer 34, refused_answerable 13, answered_unanswerable 12, wrong_row_count 9, wrong_values 9, sql_error 4, wrong_order 1. Passes after format repair: 0.
+- oss-rerun1 / agent: no_answer 109, answered_unanswerable 10, refused_answerable 8, wrong_values 7, wrong_row_count 6, wrong_order 1. Passes after format repair: 0.
+- oss-rerun2 / agent: no_answer 39, sql_error 12, wrong_values 11, refused_answerable 6, wrong_row_count 5, answered_unanswerable 3. Passes after format repair: 0.
+- oss-run0 / agent: no_answer 225, sql_error 4, answered_unanswerable 4, refused_answerable 2, wrong_values 1. Passes after format repair: 0.
 
 | A | B | Shared questions | A minus B (95% CI) | Only A passes | Only B passes | McNemar p |
 |---|---|---|---|---|---|---|
-| llm:oss / single | oss-rerun1-bare / agent | 270 | +9.9 pts (+3.0 to +16.8) | 62 | 29 | 0.000705 |
-| llm:oss / single | oss-rerun1 / agent | 270 | +31.7 pts (+24.6 to +39.0) | 112 | 20 | 1.04e-16 |
-| llm:oss / single | oss-rerun2 / agent | 270 | +7.7 pts (+1.5 to +14.4) | 56 | 29 | 0.00451 |
-| llm:oss / single | oss-run0 / agent | 270 | +66.9 pts (+61.1 to +72.3) | 189 | 2 | 1.17e-53 |
-| oss-rerun1-bare / agent | oss-rerun1 / agent | 270 | +21.9 pts (+17.4 to +27.0) | 59 | 0 | 3.47e-18 |
-| oss-rerun1-bare / agent | oss-rerun2 / agent | 270 | -2.2 pts (-9.3 to +4.8) | 44 | 50 | 0.606 |
-| oss-rerun1-bare / agent | oss-run0 / agent | 270 | +57.0 pts (+50.0 to +63.3) | 162 | 8 | 2.06e-38 |
-| oss-rerun1 / agent | oss-rerun2 / agent | 270 | -24.1 pts (-31.5 to -16.7) | 30 | 95 | 4.66e-09 |
-| oss-rerun1 / agent | oss-run0 / agent | 270 | +35.2 pts (+27.8 to +41.9) | 109 | 14 | 2.08e-19 |
-| oss-rerun2 / agent | oss-run0 / agent | 270 | +59.3 pts (+52.2 to +65.6) | 168 | 8 | 4.26e-40 |
+| llm:oss / single | oss-rerun1-bare / agent | 269 | +9.8 pts (+3.2 to +16.5) | 62 | 29 | 0.000705 |
+| llm:oss / single | oss-rerun1 / agent | 269 | +31.7 pts (+24.8 to +38.7) | 112 | 20 | 1.04e-16 |
+| llm:oss / single | oss-rerun2 / agent | 269 | +7.6 pts (+1.0 to +14.0) | 56 | 29 | 0.00451 |
+| llm:oss / single | oss-run0 / agent | 269 | +67.0 pts (+61.5 to +72.4) | 189 | 2 | 1.17e-53 |
+| oss-rerun1-bare / agent | oss-rerun1 / agent | 269 | +21.9 pts (+17.1 to +26.8) | 59 | 0 | 3.47e-18 |
+| oss-rerun1-bare / agent | oss-rerun2 / agent | 269 | -2.2 pts (-8.9 to +4.8) | 44 | 50 | 0.606 |
+| oss-rerun1-bare / agent | oss-run0 / agent | 269 | +57.2 pts (+50.2 to +63.6) | 162 | 8 | 2.06e-38 |
+| oss-rerun1 / agent | oss-rerun2 / agent | 269 | -24.2 pts (-31.6 to -16.7) | 30 | 95 | 4.66e-09 |
+| oss-rerun1 / agent | oss-run0 / agent | 269 | +35.3 pts (+28.3 to +42.0) | 109 | 14 | 2.08e-19 |
+| oss-rerun2 / agent | oss-run0 / agent | 269 | +59.5 pts (+53.2 to +65.8) | 168 | 8 | 4.26e-40 |

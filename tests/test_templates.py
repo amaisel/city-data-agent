@@ -14,6 +14,7 @@ from nyc_data_agent.models import ScriptedModel
 
 TEMPLATES = Path(__file__).parent.parent / "evals" / "templates.toml"
 QUESTIONS = Path(__file__).parent.parent / "evals" / "questions.toml"
+ROOT_RESULTS = Path(__file__).parent.parent / "results"
 
 
 def test_templates_expand_into_groups_of_wordings():
@@ -305,3 +306,41 @@ def test_checkpoint_asks_failed_questions_again_and_restarts_a_cut_off_header(db
     model = ScriptedModel([_answer(q) for q in qs])
     run_eval(model, db, qs, mode="single", checkpoint=ckpt)
     assert len(model.calls) == 2 and json.loads(ckpt.read_text().splitlines()[0])["checkpoint"]
+
+
+def test_false_premise_group_is_left_out_and_regrade_drops_it(tmp_path, db_path, capsys):
+    ids = {q.id for q in load_questions(TEMPLATES)}
+    assert "t09-noise-p0" in ids and not any(i.startswith("t09-rodent") for i in ids)
+    base = {"level": 2, "skill": "change", "phrasing": 0, "passed": True, "miss": None,
+            "kind": "answer", "text": "x", "sql": "SELECT 1", "seconds": 1.0,
+            "input_tokens": 1, "output_tokens": 1, "cost_usd": 0.001}
+    recs = [dict(base, id="t09-rodent-p0", group="t09-rodent"),
+            dict(base, id="t17-violations-p0", group="t17-violations", kind="clarify", sql=None)]
+    summary = {"model": "m", "mode": "single", "run": 0, "question_set": "templates-p1", "passed": 2}
+    f = tmp_path / "run.jsonl"
+    f.write_text("".join(json.dumps(r) + "\n" for r in recs + [{"summary": summary}]))
+    out = tmp_path / "regraded"
+    assert main(["--data", str(db_path.parent), "eval", "regrade", str(f),
+                 "--questions", str(TEMPLATES), "--out", str(out)]) == 0
+    assert "t09-rodent-p0 dropped" in capsys.readouterr().out
+    lines = [json.loads(x) for x in (out / "run.jsonl").read_text().splitlines()]
+    assert [r["id"] for r in lines[:-1]] == ["t17-violations-p0"]
+    assert lines[-1]["summary"]["questions"] == 1
+
+
+def test_skipping_a_group_keeps_the_seeded_sample():
+    """The stored rewording run (seed 0, 90 groups) must stay the same set."""
+    every = load_questions(TEMPLATES, keep_skipped=True)
+    kept = {q.id for q in load_questions(TEMPLATES)}
+    picked = {q.group for q in sample_groups(every, 90, 0) if q.id in kept}
+    stored = ROOT_RESULTS / "ladder" / "20261220-063500-llm_oss-single-r0.jsonl"
+    assert stored.exists()
+    groups = {json.loads(x)["group"] for x in stored.read_text().splitlines() if '"id"' in x}
+    assert picked == groups
+
+
+def test_unknown_skip_group_is_an_error():
+    t = {"id": "t99", "level": 1, "params": ["year"], "phrasings": ["In {year}?"], "sql": "SELECT 1",
+         "skip_groups": ["t99-2023"]}
+    with pytest.raises(ValueError, match="skip_groups"):
+        expand_templates([t], {"year": [{"year": "2024"}]})

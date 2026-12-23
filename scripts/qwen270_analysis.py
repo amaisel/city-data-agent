@@ -20,6 +20,7 @@ import statistics
 from pathlib import Path
 from typing import Any
 
+from nyc_data_agent.evals.runner import load_questions
 from nyc_data_agent.evals.stats import Config, compare, load_configs, mcnemar_p, score
 
 LR = Path("results/ladder-regraded")
@@ -37,7 +38,8 @@ CAUSES = ["unreadable answer, repaired to pass", "unreadable answer, repaired bu
           "ran out of steps", "timed out", "crashed", "unreadable tool call", "prose reply",
           "wrong name", "other SQL error", "wrong result", "wrong call on whether to answer",
           "other (no_sql, reference_error and the like)"]
-N_QUESTIONS = 270
+# One wording of every group in the set (269: t09-rodent is a skipped false premise).
+N_QUESTIONS = len(load_questions(Path(__file__).resolve().parents[1] / "evals" / "templates.toml", phrasings=1))
 _TOOL_CALL = re.compile(r'<tool_call>|\bto=\w|\{\s*"name"\s*:')
 
 
