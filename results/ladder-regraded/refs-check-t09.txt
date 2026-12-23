@@ -1,0 +1,47 @@
+## t08-rodent-2024-p0 (level 2) For 311 rodent complaints made in 2024, what was the median time to close them, in hours?
+Problem: only zero or NULL
+Note: Closed requests only; a closed_date before created_date is a data error and is left out, while one closed the moment it opened counts as zero hours. The complaint type is 'Rodent'.
+SELECT median(epoch(closed_date - created_date) / 3600.0) AS median_hours
+FROM service_requests
+WHERE created_date >= '2024-01-01' AND created_date < '2025-01-01'
+  AND complaint_type = 'Rodent'
+  AND closed_date >= created_date
+median_hours
+------------
+0           
+(1 row)
+
+## t08-rodent-2025-p0 (level 2) For 311 rodent complaints made in 2025, what was the median time to close them, in hours?
+Problem: only zero or NULL
+Note: Closed requests only; a closed_date before created_date is a data error and is left out, while one closed the moment it opened counts as zero hours. The complaint type is 'Rodent'.
+SELECT median(epoch(closed_date - created_date) / 3600.0) AS median_hours
+FROM service_requests
+WHERE created_date >= '2025-01-01' AND created_date < '2026-01-01'
+  AND complaint_type = 'Rodent'
+  AND closed_date >= created_date
+median_hours
+------------
+0           
+(1 row)
+
+## t09-rodent-p0 (level 2) Which borough had the largest increase in 311 rodent complaints from 2024 to 2025?
+Problem: no rows
+Note: Increase means the count difference, not the percentage. If no borough rose (rodent complaints fell everywhere), the right answer is no rows, or saying that none rose. The complaint type is 'Rodent'.
+WITH counts AS (
+    SELECT borough,
+           count(*) FILTER (WHERE created_date >= '2025-01-01' AND created_date < '2026-01-01') AS y2025,
+           count(*) FILTER (WHERE created_date >= '2024-01-01' AND created_date < '2025-01-01') AS y2024
+    FROM service_requests
+    WHERE complaint_type = 'Rodent' AND borough <> 'UNSPECIFIED'
+    GROUP BY borough
+)
+SELECT borough
+FROM counts
+WHERE y2025 > y2024
+ORDER BY y2025 - y2024 DESC
+LIMIT 1
+borough
+-------
+(0 rows)
+
+3 reference(s) flagged.
