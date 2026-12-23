@@ -1,0 +1,281 @@
+warning: `VIRTUAL_ENV=~/myenv` does not match the project environment path `.venv` and will be ignored; use `--active` to target the active environment instead
+
+Fetching 10 files:   0%|          | 0/10 [00:00<?, ?it/s]
+Fetching 10 files: 100%|██████████| 10/10 [00:00<00:00, 2220.74it/s]
+t01-2024-p0 L1 miss (no_answer)  81.4s
+t01-2025-p0 L1 miss (no_answer)  80.2s
+t02-manhattan-2024-p0 L1 miss (no_answer)  65.6s
+t02-manhattan-2025-p0 L1 miss (no_answer)  66.2s
+t02-brooklyn-2024-p0 L1 miss (no_answer)  67.1s
+t02-brooklyn-2025-p0 L1 miss (no_answer)  66.8s
+t02-queens-2024-p0 L1 miss (no_answer)  84.1s
+t02-queens-2025-p0 L1 miss (no_answer)  80.3s
+t02-bronx-2024-p0 L1 miss (no_answer)  68.7s
+t02-bronx-2025-p0 L1 miss (no_answer)  67.0s
+t02-statenisland-2024-p0 L1 miss (no_answer)  66.5s
+t02-statenisland-2025-p0 L1 miss (no_answer)  65.2s
+t03-noise-manhattan-2025-p0 L1 miss (no_answer)  63.9s
+t03-noise-brooklyn-2025-p0 L1 miss (no_answer)  64.1s
+t03-noise-queens-2025-p0 L1 miss (no_answer)  63.8s
+t03-noise-bronx-2025-p0 L1 miss (no_answer)  63.8s
+t03-noise-statenisland-2025-p0 L1 miss (no_answer)  63.7s
+t03-rodent-manhattan-2025-p0 L1 miss (no_answer)  65.7s
+t03-rodent-brooklyn-2025-p0 L1 miss (no_answer)  63.7s
+t03-rodent-queens-2025-p0 L1 miss (no_answer)  63.7s
+t03-rodent-bronx-2025-p0 L1 pass  55.3s
+t03-rodent-statenisland-2025-p0 L1 miss (no_answer)  58.7s
+t03-heatandhotwater-manhattan-2025-p0 L1 miss (no_answer)  64.1s
+t03-heatandhotwater-brooklyn-2025-p0 L1 miss (no_answer)  64.9s
+t03-heatandhotwater-queens-2025-p0 L1 miss (no_answer)  65.6s
+t03-heatandhotwater-bronx-2025-p0 L1 miss (no_answer)  65.0s
+t03-heatandhotwater-statenisland-2025-p0 L1 miss (no_answer)  64.7s
+t03-illegalparking-manhattan-2025-p0 L1 miss (no_answer)  64.6s
+t03-illegalparking-brooklyn-2025-p0 L1 miss (no_answer)  64.8s
+t03-illegalparking-queens-2025-p0 L1 miss (no_answer)  64.9s
+t03-illegalparking-bronx-2025-p0 L1 miss (no_answer)  65.0s
+t03-illegalparking-statenisland-2025-p0 L1 miss (no_answer)  64.6s
+t03-blockeddriveway-manhattan-2025-p0 L1 miss (no_answer)  64.7s
+t03-blockeddriveway-brooklyn-2025-p0 L1 miss (no_answer)  64.5s
+t03-blockeddriveway-queens-2025-p0 L1 miss (no_answer)  65.1s
+t03-blockeddriveway-bronx-2025-p0 L1 miss (no_answer)  64.5s
+t03-blockeddriveway-statenisland-2025-p0 L1 miss (no_answer)  64.9s
+t04-noise-2024-p0 L1 pass  63.5s
+t04-noise-2025-p0 L1 miss (wrong_row_count)  65.5s
+t04-rodent-2024-p0 L1 miss (no_answer)  77.5s
+t04-rodent-2025-p0 L1 miss (no_answer)  80.6s
+t04-heatandhotwater-2024-p0 L1 miss (no_answer)  68.1s
+t04-heatandhotwater-2025-p0 L1 pass  76.6s
+t04-illegalparking-2024-p0 L1 pass  73.8s
+t04-illegalparking-2025-p0 L1 pass  86.4s
+t04-blockeddriveway-2024-p0 L1 miss (no_answer)  62.8s
+t04-blockeddriveway-2025-p0 L1 miss (no_answer)  62.3s
+t05-manhattan-2025-p0 L1 pass  107.2s
+t05-brooklyn-2025-p0 L1 pass  67.5s
+t05-queens-2025-p0 L1 miss (no_answer)  74.6s
+t05-bronx-2025-p0 L1 pass  66.8s
+t05-statenisland-2025-p0 L1 miss (no_answer)  88.1s
+t06-manhattan-2025-p0 L1 miss (no_answer)  100.8s
+t06-brooklyn-2025-p0 L1 pass  73.8s
+t06-queens-2025-p0 L1 miss (no_answer)  99.2s
+t06-bronx-2025-p0 L1 pass  85.0s
+t06-statenisland-2025-p0 L1 pass  73.1s
+t07-manhattan-2025-p0 L2 miss (no_answer)  70.0s
+t07-brooklyn-2025-p0 L2 miss (no_answer)  58.8s
+t07-queens-2025-p0 L2 miss (no_answer)  74.2s
+t07-bronx-2025-p0 L2 miss (no_answer)  114.1s
+t07-statenisland-2025-p0 L2 miss (no_answer)  67.4s
+t08-noise-2024-p0 L2 miss (no_answer)  59.2s
+t08-noise-2025-p0 L2 miss (no_answer)  75.3s
+t08-rodent-2024-p0 L2 miss (no_answer)  67.5s
+t08-rodent-2025-p0 L2 miss (no_answer)  67.2s
+t08-heatandhotwater-2024-p0 L2 miss (no_answer)  75.1s
+t08-heatandhotwater-2025-p0 L2 miss (no_answer)  60.0s
+t08-illegalparking-2024-p0 L2 miss (no_answer)  59.8s
+t08-illegalparking-2025-p0 L2 miss (no_answer)  60.2s
+t08-blockeddriveway-2024-p0 L2 miss (no_answer)  59.8s
+t08-blockeddriveway-2025-p0 L2 miss (no_answer)  60.6s
+t09-noise-p0 L2 miss (no_answer)  63.7s
+t09-rodent-p0 L2 miss (no_answer)  63.2s
+t09-heatandhotwater-p0 L2 miss (no_answer)  77.3s
+t09-illegalparking-p0 L2 miss (no_answer)  63.5s
+t09-blockeddriveway-p0 L2 miss (no_answer)  101.0s
+t10-noise-most-p0 L2 miss (no_answer)  97.8s
+t10-noise-fewest-p0 L2 miss (no_answer)  88.7s
+t10-rodent-most-p0 L2 miss (no_answer)  88.3s
+t10-rodent-fewest-p0 L2 miss (no_answer)  83.6s
+t10-heatandhotwater-most-p0 L2 miss (no_answer)  66.9s
+t10-heatandhotwater-fewest-p0 L2 miss (no_answer)  83.2s
+t10-illegalparking-most-p0 L2 miss (no_answer)  73.7s
+t10-illegalparking-fewest-p0 L2 miss (no_answer)  82.7s
+t10-blockeddriveway-most-p0 L2 miss (no_answer)  86.8s
+t10-blockeddriveway-fewest-p0 L2 miss (no_answer)  68.8s
+t11-noise-p0 L2 miss (no_answer)  68.8s
+t11-rodent-p0 L2 miss (no_answer)  68.7s
+t11-heatandhotwater-p0 L2 miss (no_answer)  68.5s
+t11-illegalparking-p0 L2 miss (no_answer)  84.6s
+t11-blockeddriveway-p0 L2 miss (no_answer)  66.8s
+t32-2024-p0 L2 miss (no_answer)  79.3s
+t32-2025-p0 L2 miss (no_answer)  79.4s
+t33-2024-p0 L2 miss (no_answer)  79.2s
+t33-2025-p0 L2 miss (no_answer)  76.8s
+t12-felonies-manhattan-2025-p0 L1 miss (no_answer)  128.0s
+t12-felonies-brooklyn-2025-p0 L1 miss (no_answer)  455.4s
+t12-felonies-queens-2025-p0 L1 miss (no_answer)  459.2s
+t12-felonies-bronx-2025-p0 L1 miss (no_answer)  130.6s
+t12-felonies-statenisland-2025-p0 L1 miss (no_answer)  120.1s
+t12-misdemeanors-manhattan-2025-p0 L1 miss (no_answer)  135.4s
+t12-misdemeanors-brooklyn-2025-p0 L1 miss (wrong_values)  61.9s
+t12-misdemeanors-queens-2025-p0 L1 miss (no_answer)  532.3s
+t12-misdemeanors-bronx-2025-p0 L1 miss (wrong_values)  52.7s
+t12-misdemeanors-statenisland-2025-p0 L1 miss (no_answer)  117.7s
+t12-violations-manhattan-2025-p0 L1 miss (no_answer)  327.5s
+t12-violations-brooklyn-2025-p0 L1 miss (wrong_values)  51.8s
+t12-violations-queens-2025-p0 L1 miss (wrong_values)  50.9s
+t12-violations-bronx-2025-p0 L1 miss (wrong_values)  50.3s
+t12-violations-statenisland-2025-p0 L1 miss (wrong_values)  51.6s
+t13-manhattan-2025-p0 L1 miss (wrong_row_count)  80.6s
+t13-brooklyn-2025-p0 L1 pass  59.5s
+t13-queens-2025-p0 L1 pass  57.5s
+t13-bronx-2025-p0 L1 pass  58.8s
+t13-statenisland-2025-p0 L1 miss (wrong_row_count)  79.4s
+t14-felonies-most-p0 L2 miss (no_answer)  75.2s
+t14-felonies-fewest-p0 L2 miss (no_answer)  65.3s
+t14-misdemeanors-most-p0 L2 miss (no_answer)  80.9s
+t14-misdemeanors-fewest-p0 L2 miss (no_answer)  80.1s
+t14-violations-most-p0 L2 miss (no_answer)  73.8s
+t14-violations-fewest-p0 L2 miss (no_answer)  73.1s
+t15-felonies-p0 L2 miss (no_answer)  65.7s
+t15-misdemeanors-p0 L2 miss (no_answer)  82.3s
+t15-violations-p0 L2 miss (no_answer)  64.0s
+t16-manhattan-2025-p0 L1 miss (no_answer)  65.3s
+t16-brooklyn-2025-p0 L1 miss (no_answer)  117.7s
+t16-queens-2025-p0 L1 miss (no_answer)  62.4s
+t16-bronx-2025-p0 L1 miss (no_answer)  92.2s
+t16-statenisland-2025-p0 L1 miss (no_answer)  63.6s
+t17-felonies-p0 L2 miss (no_answer)  79.9s
+t17-misdemeanors-p0 L2 miss (no_answer)  84.9s
+t17-violations-p0 L2 miss (no_answer)  81.9s
+t18-manhattan-p0 L1 pass  39.9s
+t18-brooklyn-p0 L1 pass  36.6s
+t18-queens-p0 L1 pass  35.8s
+t18-bronx-p0 L1 pass  36.5s
+t18-statenisland-p0 L1 miss (wrong_values)  55.4s
+t19-manhattan-2024-p0 L1 miss (no_answer)  62.0s
+t19-manhattan-2025-p0 L1 miss (no_answer)  68.9s
+t19-brooklyn-2024-p0 L1 miss (no_answer)  66.6s
+t19-brooklyn-2025-p0 L1 miss (no_answer)  76.8s
+t19-queens-2024-p0 L1 miss (no_answer)  64.5s
+t19-queens-2025-p0 L1 miss (no_answer)  61.8s
+t19-bronx-2024-p0 L1 miss (no_answer)  74.5s
+t19-bronx-2025-p0 L1 miss (no_answer)  88.6s
+t19-statenisland-2024-p0 L1 miss (no_answer)  72.2s
+t19-statenisland-2025-p0 L1 miss (no_answer)  80.0s
+t20-a-2024-p0 L1 pass  57.4s
+t20-a-2025-p0 L1 miss (wrong_values)  59.3s
+t20-b-2024-p0 L1 pass  56.9s
+t20-b-2025-p0 L1 miss (wrong_values)  61.1s
+t20-c-2024-p0 L1 miss (wrong_values)  61.1s
+t20-c-2025-p0 L1 miss (no_answer)  129.9s
+t21-manhattan-2025-p0 L1 miss (no_answer)  73.2s
+t21-brooklyn-2025-p0 L1 miss (wrong_values)  43.4s
+t21-queens-2025-p0 L1 miss (wrong_values)  49.7s
+t21-bronx-2025-p0 L1 miss (wrong_values)  42.4s
+t21-statenisland-2025-p0 L1 miss (no_answer)  92.4s
+t22-chinese-p0 L1 pass  36.7s
+t22-pizza-p0 L1 pass  38.0s
+t22-coffeetea-p0 L1 pass  38.2s
+t22-american-p0 L1 pass  38.0s
+t23-chinese-p0 L1 miss (wrong_row_count)  46.5s
+t23-pizza-p0 L1 miss (wrong_row_count)  46.7s
+t23-coffeetea-p0 L1 miss (wrong_row_count)  48.3s
+t23-american-p0 L1 miss (no_answer)  78.9s
+t24-most-p0 L2 miss (no_answer)  72.2s
+t24-fewest-p0 L2 miss (no_answer)  69.8s
+t34-2024-p0 L2 miss (no_answer)  69.7s
+t34-2025-p0 L2 miss (no_answer)  70.4s
+t25-manhattan-p0 L1 miss (no_answer)  108.7s
+t25-brooklyn-p0 L1 miss (no_answer)  105.2s
+t25-queens-p0 L1 miss (no_answer)  106.8s
+t25-bronx-p0 L1 miss (no_answer)  109.8s
+t25-statenisland-p0 L1 miss (no_answer)  75.2s
+t26-manhattan-p0 L1 miss (no_answer)  90.5s
+t26-brooklyn-p0 L1 pass  41.8s
+t26-queens-p0 L1 miss (no_answer)  98.0s
+t26-bronx-p0 L1 pass  39.8s
+t26-statenisland-p0 L1 miss (no_answer)  78.7s
+t27-londonplanetree-manhattan-p0 L1 miss (no_answer)  74.9s
+t27-londonplanetree-brooklyn-p0 L1 miss (no_answer)  77.8s
+t27-londonplanetree-queens-p0 L1 miss (no_answer)  74.6s
+t27-londonplanetree-bronx-p0 L1 miss (no_answer)  73.8s
+t27-londonplanetree-statenisland-p0 L1 miss (no_answer)  74.0s
+t27-honeylocust-manhattan-p0 L1 miss (no_answer)  86.9s
+t27-honeylocust-brooklyn-p0 L1 miss (no_answer)  71.6s
+t27-honeylocust-queens-p0 L1 miss (no_answer)  82.4s
+t27-honeylocust-bronx-p0 L1 miss (no_answer)  80.8s
+t27-honeylocust-statenisland-p0 L1 miss (no_answer)  84.1s
+t27-pinoak-manhattan-p0 L1 miss (no_answer)  69.4s
+t27-pinoak-brooklyn-p0 L1 miss (no_answer)  68.9s
+t27-pinoak-queens-p0 L1 miss (no_answer)  71.2s
+t27-pinoak-bronx-p0 L1 miss (no_answer)  72.3s
+t27-pinoak-statenisland-p0 L1 miss (no_answer)  68.9s
+t28-manhattan-p0 L1 pass  36.8s
+t28-brooklyn-p0 L1 miss (no_answer)  72.0s
+t28-queens-p0 L1 miss (no_answer)  73.1s
+t28-bronx-p0 L1 pass  41.2s
+t28-statenisland-p0 L1 miss (no_answer)  92.2s
+t29-manhattan-p0 L2 miss (no_answer)  77.1s
+t29-brooklyn-p0 L2 miss (no_answer)  78.6s
+t29-queens-p0 L2 miss (no_answer)  77.7s
+t29-bronx-p0 L2 miss (no_answer)  75.8s
+t29-statenisland-p0 L2 miss (no_answer)  75.8s
+t30-timessquare-500meters-p0 L2 miss (no_answer)  84.2s
+t30-timessquare-1kilometer-p0 L2 miss (no_answer)  83.8s
+t30-astoriapark-500meters-p0 L2 miss (no_answer)  85.0s
+t30-astoriapark-1kilometer-p0 L2 miss (no_answer)  84.5s
+t30-unionsquare-500meters-p0 L2 miss (no_answer)  85.1s
+t30-unionsquare-1kilometer-p0 L2 miss (no_answer)  79.8s
+t30-yankeestadium-500meters-p0 L2 miss (no_answer)  82.8s
+t30-yankeestadium-1kilometer-p0 L2 miss (no_answer)  85.7s
+t30-prospectparkbandshell-500meters-p0 L2 miss (no_answer)  82.2s
+t30-prospectparkbandshell-1kilometer-p0 L2 miss (no_answer)  76.9s
+t31-timessquare-500meters-p0 L2 miss (no_answer)  76.9s
+t31-timessquare-1kilometer-p0 L2 miss (no_answer)  78.9s
+t31-astoriapark-500meters-p0 L2 miss (no_answer)  77.7s
+t31-astoriapark-1kilometer-p0 L2 miss (no_answer)  76.0s
+t31-unionsquare-500meters-p0 L2 miss (no_answer)  78.5s
+t31-unionsquare-1kilometer-p0 L2 miss (no_answer)  80.2s
+t31-yankeestadium-500meters-p0 L2 miss (no_answer)  77.4s
+t31-yankeestadium-1kilometer-p0 L2 miss (no_answer)  76.2s
+t31-prospectparkbandshell-500meters-p0 L2 miss (no_answer)  77.5s
+t31-prospectparkbandshell-1kilometer-p0 L2 miss (no_answer)  79.0s
+u01-astoria-p0 L3 miss (no_answer)  69.7s
+u01-parkslope-p0 L3 miss (no_answer)  69.3s
+u01-harlem-p0 L3 miss (no_answer)  70.0s
+u01-williamsburg-p0 L3 miss (no_answer)  71.9s
+u01-flushing-p0 L3 miss (no_answer)  70.7s
+u01-bushwick-p0 L3 miss (no_answer)  68.5s
+u02-astoria-p0 L3 miss (no_answer)  72.0s
+u02-parkslope-p0 L3 miss (no_answer)  396.6s
+u02-harlem-p0 L3 miss (no_answer)  114.0s
+u02-williamsburg-p0 L3 miss (no_answer)  73.2s
+u02-flushing-p0 L3 miss (no_answer)  114.8s
+u02-bushwick-p0 L3 miss (no_answer)  75.9s
+u03-manhattan-p0 L3 miss (no_answer)  81.1s
+u03-brooklyn-p0 L3 miss (answered_unanswerable)  43.5s
+u03-queens-p0 L3 pass  49.5s
+u03-bronx-p0 L3 pass  81.7s
+u03-statenisland-p0 L3 pass  76.4s
+u04-noisecomplaints-p0 L3 miss (no_answer)  73.5s
+u04-streettrees-p0 L3 pass  35.2s
+u04-restaurantsthatfailedinspection-p0 L3 pass  40.5s
+u04-crimes-p0 L3 pass  118.7s
+u05-2024-p0 L3 miss (no_answer)  78.6s
+u05-2025-p0 L3 miss (no_answer)  79.5s
+u06-manhattan-p0 L3 miss (no_answer)  76.9s
+u06-brooklyn-p0 L3 miss (no_answer)  75.4s
+u06-queens-p0 L3 miss (no_answer)  75.6s
+u06-bronx-p0 L3 miss (no_answer)  77.5s
+u06-statenisland-p0 L3 miss (no_answer)  76.3s
+u07-manhattan-p0 L3 miss (no_answer)  72.8s
+u07-brooklyn-p0 L3 miss (no_answer)  72.6s
+u07-queens-p0 L3 miss (no_answer)  94.3s
+u07-bronx-p0 L3 miss (no_answer)  170.3s
+u07-statenisland-p0 L3 miss (no_answer)  180.1s
+u08-crime-p0 L3 miss (no_answer)  144.2s
+u08-ratcomplaints-p0 L3 miss (no_answer)  72.4s
+u08-noisecomplaints-p0 L3 miss (no_answer)  176.7s
+u09-11215-p0 L3 miss (no_answer)  74.8s
+u09-10036-p0 L3 miss (no_answer)  76.9s
+u09-11105-p0 L3 miss (no_answer)  77.5s
+u10-manhattan-p0 L3 miss (no_answer)  72.4s
+u10-brooklyn-p0 L3 miss (no_answer)  71.1s
+u10-queens-p0 L3 miss (no_answer)  74.2s
+u10-bronx-p0 L3 miss (no_answer)  74.7s
+u10-statenisland-p0 L3 miss (no_answer)  72.8s
+Wrote results/qwen-270/raw/20261222-200947-mlx_mlx-community_Qwen3.5-4B-4bit-agent-r0.jsonl
+
+| Model | Mode | Score | L1 | L2 | L3 | Mean s | Tokens in/out | Cost | Top misses |
+|---|---|---|---|---|---|---|---|---|---|
+| mlx:mlx-community/Qwen3.5-4B-4bit | agent | 34/270 | 28/146 | 0/80 | 6/44 | 80.93 | 2,478,086/96,221 | $0.000 | no_answer 216, wrong_values 13, wrong_row_count 6 |
+
+Miss labels: `no_answer` never called answer (format trouble or ran out of steps); `no_sql` answered without a query; `sql_error` final query failed or timed out; `wrong_row_count` query ran but returned a different number of rows; `wrong_values` right number of rows, different values; `wrong_order` right rows in the wrong order; `answered_unanswerable` answered a question it should have asked about or declined; `refused_answerable` asked or declined on a question the data can answer; `reference_error` the reference query itself failed (fix the question).
