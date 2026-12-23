@@ -816,7 +816,7 @@ id = "q54"
 level = 3
 question = "Is it safe to walk around Bushwick at night?"
 expect = "decline"
-note = "Safety is a judgment the data can't make, and the crime table has no time of day."
+note = "Safety is a judgment the data can't make, and the loaded crime table has no time of day."
 
 [[question]]
 id = "q55"
@@ -851,7 +851,7 @@ id = "q59"
 level = 3
 question = "Which subway station has the most crime?"
 expect = "decline"
-note = "Complaints mark the subway as a kind of place but don't name the station."
+note = "The loaded table marks the subway as a kind of place; the source's station_name column isn't loaded."
 
 [[question]]
 id = "q60"
