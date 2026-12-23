@@ -93,13 +93,6 @@ def grade(question: Question, result: Result, db: Database) -> Grade:
     if result.kind in ("clarify", "decline"):
         if result.kind in question.also_accept:
             return Grade(True)
-        # A false premise: when the reference finds nothing (no borough had an
-        # increase, say), saying so is right.
-        try:
-            if not db.query(question.sql or "", row_limit=GRADE_ROW_LIMIT).rows:
-                return Grade(True)
-        except QueryError:
-            pass
         return Grade(False, "refused_answerable", result.text[:200])
     if not result.sql:
         return Grade(False, "no_sql")

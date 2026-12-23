@@ -85,6 +85,8 @@ def expand_templates(
                 values.update({k: str(v) for k, v in row.items() if not k.startswith("_")})
                 also_accept += row.get("_also_accept", [])
             group = "-".join([t["id"]] + [_slug(next(iter(row.values()))) for row in combo])
+            if group in t.get("skip_groups", []):
+                continue
             for i, wording in enumerate(wordings):
                 try:
                     out.append({

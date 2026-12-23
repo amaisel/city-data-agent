@@ -305,3 +305,23 @@ def test_checkpoint_asks_failed_questions_again_and_restarts_a_cut_off_header(db
     model = ScriptedModel([_answer(q) for q in qs])
     run_eval(model, db, qs, mode="single", checkpoint=ckpt)
     assert len(model.calls) == 2 and json.loads(ckpt.read_text().splitlines()[0])["checkpoint"]
+
+
+def test_false_premise_group_is_left_out_and_regrade_drops_it(tmp_path, db_path, capsys):
+    ids = {q.id for q in load_questions(TEMPLATES)}
+    assert "t09-noise-p0" in ids and not any(i.startswith("t09-rodent") for i in ids)
+    base = {"level": 2, "skill": "change", "phrasing": 0, "passed": True, "miss": None,
+            "kind": "answer", "text": "x", "sql": "SELECT 1", "seconds": 1.0,
+            "input_tokens": 1, "output_tokens": 1, "cost_usd": 0.001}
+    recs = [dict(base, id="t09-rodent-p0", group="t09-rodent"),
+            dict(base, id="t17-violations-p0", group="t17-violations", kind="clarify", sql=None)]
+    summary = {"model": "m", "mode": "single", "run": 0, "question_set": "templates-p1", "passed": 2}
+    f = tmp_path / "run.jsonl"
+    f.write_text("".join(json.dumps(r) + "\n" for r in recs + [{"summary": summary}]))
+    out = tmp_path / "regraded"
+    assert main(["--data", str(db_path.parent), "eval", "regrade", str(f),
+                 "--questions", str(TEMPLATES), "--out", str(out)]) == 0
+    assert "t09-rodent-p0 dropped" in capsys.readouterr().out
+    lines = [json.loads(x) for x in (out / "run.jsonl").read_text().splitlines()]
+    assert [r["id"] for r in lines[:-1]] == ["t17-violations-p0"]
+    assert lines[-1]["summary"]["questions"] == 1

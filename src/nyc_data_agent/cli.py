@@ -265,7 +265,10 @@ def _regrade(args: argparse.Namespace, db: Database) -> int:
     for path in args.files:
         lines = [json.loads(x) for x in path.read_text().strip().splitlines()]
         recs = [r for r in lines if "id" in r]
-        changed = []
+        # A question taken out of the set (a false premise, say) leaves the file too.
+        dropped = [r["id"] for r in recs if r["id"] not in questions]
+        recs = [r for r in recs if r["id"] in questions]
+        changed = [f"{i} dropped: no longer in the question set" for i in dropped]
         for rec in recs:
             q = questions.get(rec["id"])
             if q is None or rec.get("error"):

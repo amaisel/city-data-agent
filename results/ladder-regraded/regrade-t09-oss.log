@@ -1,8 +1,0 @@
-20261219-181808-llm_oss-single-r0.jsonl: 218 -> 218 passed
-20261220-034930-llm_oss-single-r0.jsonl: 211 -> 211 passed
-20261220-040649-llm_oss-single-r1.jsonl: 212 -> 211 passed
-  t09-rodent-p0 pass -> miss
-oss-rerun1-bare.jsonl: 187 -> 187 passed
-oss-rerun1.jsonl: 128 -> 128 passed
-oss-rerun2.jsonl: 193 -> 193 passed
-oss-run0.jsonl: 33 -> 33 passed

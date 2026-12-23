@@ -61,11 +61,11 @@ STANDIN_AGENT = ROOT / "results/oss-rerun-2/compare/oss-rerun1.jsonl"
 def test_main_on_gpt_oss_standins(monkeypatch):
     monkeypatch.chdir(ROOT)
     text = qa.main(["--single", str(STANDIN_SINGLE), "--agent", str(STANDIN_AGENT), "--label", "standin"])
-    assert "strict: 218/270" in text  # oss single run 0, as regraded
-    assert "strict: 128/270" in text  # oss agent rerun 1
-    # oss-rerun2 minus rerun1 is +24.1 pts in results/oss-rerun-2/compare/stats.md
-    assert "G_s (oss strict minus Qwen strict) = +24.1 pts" in text
-    assert "ran out of steps: 103" in text
+    assert "strict: 218/269" in text  # oss single run 0, as regraded (t09-rodent left out)
+    assert "strict: 128/269" in text  # oss agent rerun 1
+    # oss-rerun2 minus rerun1 is +24.2 pts (65 of 269) in results/oss-rerun-2/compare/stats.md
+    assert "G_s (oss strict minus Qwen strict) = +24.2 pts" in text
+    assert "ran out of steps: 102" in text
     assert "Qwen agent against single" in text
 
 

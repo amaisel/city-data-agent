@@ -37,7 +37,7 @@ CAUSES = ["unreadable answer, repaired to pass", "unreadable answer, repaired bu
           "ran out of steps", "timed out", "crashed", "unreadable tool call", "prose reply",
           "wrong name", "other SQL error", "wrong result", "wrong call on whether to answer",
           "other (no_sql, reference_error and the like)"]
-N_QUESTIONS = 270
+N_QUESTIONS = 269  # 270 groups less the false-premise t09-rodent
 _TOOL_CALL = re.compile(r'<tool_call>|\bto=\w|\{\s*"name"\s*:')
 
 

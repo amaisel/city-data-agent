@@ -2,6 +2,8 @@
 
 *Written December 22, 2026, while the run was in progress and before its result files were read.*
 
+*Change, December 23, after Qwen's single-mode results had been read: an outside review found that the t09 rodent group has a false premise (rodent complaints fell in every borough from 2024 to 2025), so it is now left out of the set for every model, and "270" below means the 269 groups that remain. The change came from the review, not from Qwen's results: Qwen's single-mode score is 105 either way.*
+
 ## What was already seen
 
 - **The earlier 60-question run.** In December 2026, the same model scored 20 of 60 strict and 27 of 60 format-repaired on `evals/questions.toml` in single mode (`results/ladder/qwen-single-old.jsonl`). Its misses were mostly malformed answer JSON and guessed column names. That run is the reason for this one, and it shapes the hypotheses below.
@@ -46,7 +48,7 @@ All of items 2 to 4 that `eval stats` doesn't print (repaired pairs, run-for-run
 
 ## Decision rules
 
-- There is one run per mode and no repeat, so Qwen's own run-to-run noise is unknown. For scale: gpt-oss-120b changed its grade on 41 of 270 questions across three single-mode runs, and Luna on 18 as first graded, 20 after the question fixes.
+- There is one run per mode and no repeat, so Qwen's own run-to-run noise is unknown. For scale: gpt-oss-120b changed its grade on 40 of 269 questions across three single-mode runs, and Luna on 17 as first graded, 19 after the question fixes (on the 269 groups).
 - About 24 p-values are printed (8 model pairs, 12 run-for-run checks, 4 for agent against single and format). The primary tests are the four strict model pairs and Qwen's agent against single. None is adjusted for multiple comparisons, so a single p near 0.05 is weak evidence.
 - **Model differences:** I call Qwen better or worse than another model only if the paired 95% interval excludes zero. Otherwise the write-up says the difference isn't clear, and gives the interval.
 - **Mode differences:** the same rule for agent against single.
