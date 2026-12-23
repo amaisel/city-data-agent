@@ -4,6 +4,8 @@
 
 *Change, December 23, after Qwen's single-mode results had been read: an outside review found that the t09 rodent group has a false premise (rodent complaints fell in every borough from 2024 to 2025), so it is now left out of the set for every model, and "270" below means the 269 groups that remain. The change came from the review, not from Qwen's results: Qwen's single-mode score is 105 either way.*
 
+*Second change, December 23: on Alex's call, the new-mayor questions (u08) also accept a dated before-and-after answer. The rule was committed before Qwen's agent-mode answers were read; Qwen's single-mode score is 105 under it too.*
+
 ## What was already seen
 
 - **The earlier 60-question run.** In December 2026, the same model scored 20 of 60 strict and 27 of 60 format-repaired on `evals/questions.toml` in single mode (`results/ladder/qwen-single-old.jsonl`). Its misses were mostly malformed answer JSON and guessed column names. That run is the reason for this one, and it shapes the hypotheses below.

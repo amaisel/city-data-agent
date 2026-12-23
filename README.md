@@ -20,7 +20,7 @@ First version, now run once on the real data.
 - **Loaded for real:** the first full load (December 2026) built 10.9 million 311 requests, 1.6 million NYPD complaints, 295,000 restaurant inspection rows, 684,000 street trees and 177 ZIP areas.
 - **First model results:** GPT-6.1 Terra has run all 60 questions in all three modes. See [Results](#results).
 - **Larger eval:** gpt-oss-120b, GPT-6 Luna, GPT-6.1 Terra and GPT-6.2 Sol on 269 templated question groups, with repeats and rewordings. See the [write-up](WRITEUP.md), and [docs/model-ladder.md](docs/model-ladder.md) for the run-by-run detail.
-- **Local model:** Qwen3.5-4B on a MacBook Air has run `single` mode on the 60 questions (20/60, 27/60 with format repair).
+- **Local model:** Qwen3.5-4B on a MacBook Air, on the 269 templated groups: 39.0% in `single` mode (95% CI 33.1 to 45.0; 42.8% with format repair) and 12.6% in `agent` mode (8.9 to 16.7; repair changes nothing), mostly from tool calls the agent can't read. See finding 7 of the [write-up](WRITEUP.md). On the 60 questions it scored 20/60 in `single` mode (27/60 with format repair).
 - **Still to do:** a person still has to check the reference answers on the real data (`nyc-agent eval refs`).
 
 ## The data
