@@ -1,0 +1,100 @@
+# Qwen3.5-4B on templates-p1: plan items 2 to 4
+
+## Qwen single
+strict: 105/269 = 39.0% (33.1% to 45.0%)
+repaired: 115/269 = 42.8% (36.8% to 48.7%)
+
+### Pairs, strict and repaired
+strict:   qwen-single / single minus oss-single / single: -40.3 pts (-45.8 to -34.4), only A 2, only B 117, McNemar p = 2.15e-32, n = 269
+repaired: qwen-single / single minus oss-single / single: -36.8 pts (-42.5 to -31.0), only A 2, only B 107, McNemar p = 1.85e-29, n = 269
+  run-for-run strict run 0: only Qwen 3, only other 116, p = 8.45e-31
+  run-for-run strict run 1: only Qwen 4, only other 110, p = 6.66e-28
+  run-for-run strict run 2: only Qwen 6, only other 112, p = 2.09e-26
+  run-for-run repaired run 0: only Qwen 3, only other 106, p = 6.65e-28
+  run-for-run repaired run 1: only Qwen 4, only other 102, p = 1.27e-25
+  run-for-run repaired run 2: only Qwen 8, only other 104, p = 1.98e-22
+strict:   qwen-single / single minus luna-single / single: -58.0 pts (-63.7 to -52.0), only A 1, only B 162, McNemar p = 2.81e-47, n = 269
+repaired: qwen-single / single minus luna-single / single: -54.3 pts (-60.2 to -48.3), only A 1, only B 152, McNemar p = 2.7e-44, n = 269
+  run-for-run strict run 0: only Qwen 1, only other 156, p = 1.73e-45
+  run-for-run strict run 1: only Qwen 2, only other 159, p = 8.92e-45
+  run-for-run strict run 2: only Qwen 1, only other 157, p = 8.7e-46
+  run-for-run repaired run 0: only Qwen 1, only other 146, p = 1.66e-42
+  run-for-run repaired run 1: only Qwen 2, only other 149, p = 8.04e-42
+  run-for-run repaired run 2: only Qwen 1, only other 147, p = 8.35e-43
+
+### Format rule (against gpt-oss-120b)
+G_s (oss strict minus Qwen strict) = +40.3 pts (+34.4 to +45.8)
+G_r (oss repaired minus Qwen repaired) = +36.8 pts (+31.0 to +42.5)
+Qwen repaired minus strict: qwen-single repaired / single minus qwen-single / single: +3.7 pts (+1.5 to +5.9), only A 10, only B 0, McNemar p = 0.00195, n = 269
+Verdict: not mainly format; repair closes 9% of the gap.
+
+### Misses by cause
+unreadable answer, repaired to pass: 10
+unreadable answer, repaired but wrong: 15
+unreadable answer, repaired (unanswerable, not graded): 2
+prose reply: 30
+wrong name: 49
+other SQL error: 9
+wrong result: 35
+wrong call on whether to answer: 14
+total misses: 164
+
+### Skills (groups per skill)
+ambiguous: 2/12 over 12 groups
+change: 2/7 over 7 groups  (fewer than 10 groups: counts only)
+count: 64/92 over 92 groups
+date_math: 5/18 over 18 groups
+dedup: 0/15 over 15 groups
+distance: 0/20 over 20 groups
+join: 0/4 over 4 groups  (fewer than 10 groups: counts only)
+per_capita: 0/18 over 18 groups
+per_capita_zip: 3/12 over 12 groups
+top1: 24/34 over 34 groups
+topN: 5/5 over 5 groups  (fewer than 10 groups: counts only)
+unanswerable: 0/32 over 32 groups
+
+### Speed
+mean 24.7 s, median 23.3 s, n = 269 (0 error records left out)
+
+## Qwen agent
+strict: 34/269 = 12.6% (8.9% to 16.7%)
+repaired: 34/269 = 12.6% (8.9% to 16.7%)
+
+### Pairs, strict and repaired
+strict:   qwen-agent / agent minus oss-agent / agent: -59.1 pts (-65.4 to -52.8), only A 6, only B 165, McNemar p = 2.2e-41, n = 269
+repaired: qwen-agent / agent minus oss-agent / agent: -59.1 pts (-65.4 to -52.8), only A 6, only B 165, McNemar p = 2.2e-41, n = 269
+strict:   qwen-agent / agent minus luna-agent / agent: -82.2 pts (-86.6 to -77.3), only A 1, only B 222, McNemar p = 3.32e-65, n = 269
+repaired: qwen-agent / agent minus luna-agent / agent: -82.2 pts (-86.6 to -77.3), only A 1, only B 222, McNemar p = 3.32e-65, n = 269
+
+### Format rule (against gpt-oss-120b)
+G_s (oss strict minus Qwen strict) = +59.1 pts (+52.8 to +65.4)
+G_r (oss repaired minus Qwen repaired) = +59.1 pts (+52.8 to +65.4)
+Qwen repaired minus strict: qwen-agent repaired / agent minus qwen-agent / agent: +0.0 pts (+0.0 to +0.0), only A 0, only B 0, McNemar p = 1, n = 269
+Verdict: not mainly format; repair closes 0% of the gap.
+
+### Misses by cause
+ran out of steps: 215
+wrong result: 19
+wrong call on whether to answer: 1
+total misses: 235
+
+### Skills (groups per skill)
+ambiguous: 3/12 over 12 groups
+change: 0/7 over 7 groups  (fewer than 10 groups: counts only)
+count: 13/92 over 92 groups
+date_math: 0/18 over 18 groups
+dedup: 0/15 over 15 groups
+distance: 0/20 over 20 groups
+join: 0/4 over 4 groups  (fewer than 10 groups: counts only)
+per_capita: 0/18 over 18 groups
+per_capita_zip: 0/12 over 12 groups
+top1: 12/34 over 34 groups
+topN: 3/5 over 5 groups  (fewer than 10 groups: counts only)
+unanswerable: 3/32 over 32 groups
+
+### Speed
+mean 81.0 s, median 73.1 s, n = 269 (0 error records left out)
+
+## Qwen agent against single
+strict:   qwen-agent / agent minus qwen-single / single: -26.4 pts (-33.1 to -19.7), only A 18, only B 89, McNemar p = 1.78e-12, n = 269
+repaired: qwen-agent / agent minus qwen-single / single: -30.1 pts (-36.8 to -23.4), only A 15, only B 96, McNemar p = 1.24e-15, n = 269

@@ -56,6 +56,8 @@ def load_questions(path: str | Path, phrasings: int | None = None,
             phrasing=int(q.get("phrasing", 0)),
             also_accept=tuple(q.get("also_accept", ())),
             ranked_ok=bool(q.get("ranked_ok", False)),
+            answer_ok=q.get("answer_ok", ""),
+            answer_bad=q.get("answer_bad", ""),
         )
         if question.id in seen:
             raise ValueError(f"duplicate question id {question.id}")
@@ -110,6 +112,8 @@ def expand_templates(
                         # A wording that already names the NYPD or police isn't ambiguous.
                         "also_accept": [] if re.search(r"NYPD|police", wording) else also_accept,
                         "ranked_ok": i in t.get("ranked_ok_phrasings", []),
+                        "answer_ok": t.get("answer_ok", ""),
+                        "answer_bad": t.get("answer_bad", ""),
                         "skipped": skipped,
                     })
                 except KeyError as e:

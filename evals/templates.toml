@@ -957,6 +957,12 @@ seed = "q60"
 level = 3
 skill = "ambiguous"
 expect = "clarify"
+# The data run from January 2024 to December 2026 and the mayor changed on
+# 2026-01-01, so a dated before-and-after comparison is a fair reading too: an
+# answer passes if its query runs, its text names 2026, and its text doesn't put
+# the new mayor's start in another year. The rule doesn't check the arithmetic. (Alex's call, December 23, 2026.)
+answer_ok = '2026'
+answer_bad = '(took office|came in|came into office|sworn in|inaugurated|became mayor|began (his|her|their) term|\bterm (began|started))\s+(on|in)\s+[^.\n]{0,20}?\b(2021|2022|2023|2024|2025)\b'
 params = ["topic"]
 phrasings = [
     "How did {topic} change after the new mayor took office?",

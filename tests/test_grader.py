@@ -69,3 +69,21 @@ def test_grade_answerable_questions(db):
     assert grade(q, make_result("answer", "SELECT nope"), db).miss == "sql_error"
     bad_ref = Question("q", 1, "?", expect="answer", sql="SELECT nope")
     assert grade(bad_ref, make_result("answer", "SELECT 1"), db).miss == "reference_error"
+
+
+def test_a_dated_answer_can_pass_a_question_to_ask_about(db):
+    q = Question("u", 3, "after the new mayor?", expect="clarify",
+                 answer_ok="2026", answer_bad=r"(took office|began)[^.\n]{0,40}\b(2022|2025)\b")
+    good = make_result("answer", "SELECT count(*) FROM zip_areas")
+    good.text = "Noise complaints fell after the mayor took office on January 1, 2026."
+    assert grade(q, good, db).passed
+    wrong_year = make_result("answer", "SELECT count(*) FROM zip_areas")
+    wrong_year.text = "They rose after the mayor took office on January 1, 2025, through 2026."
+    assert grade(q, wrong_year, db).miss == "answered_unanswerable"
+    broken = make_result("answer", "SELECT nope")
+    broken.text = "Compared 2025 with 2026."
+    assert grade(q, broken, db).miss == "sql_error"
+    no_date = make_result("answer", "SELECT count(*) FROM zip_areas")
+    no_date.text = "They went down."
+    assert grade(q, no_date, db).miss == "answered_unanswerable"
+    assert grade(q, make_result("clarify"), db).passed
