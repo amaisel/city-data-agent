@@ -5,6 +5,7 @@ runs and means what its question says.
 """
 
 import json
+import time
 from pathlib import Path
 
 import pytest
@@ -150,3 +151,16 @@ def test_a_crashing_model_is_a_miss_not_a_crash(db):
     records, summary, _ = run_eval(ScriptedModel([]), db, qs, "agent")
     assert summary["passed"] == 0
     assert all(r["miss"] == "no_answer" and "error" in r["detail"] for r in records)
+
+
+def test_a_failed_call_records_the_time_it_took(db):
+    class TimesOut:
+        name, price_in, price_out = "slow", None, None
+
+        def complete(self, messages):
+            time.sleep(0.05)
+            raise TimeoutError("timed out")
+
+    records, summary, _ = run_eval(TimesOut(), db, load_questions(QUESTIONS)[:1], "single")
+    assert records[0]["error"] and records[0]["seconds"] >= 0.05
+    assert summary["mean_seconds"] >= 0.05

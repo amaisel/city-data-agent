@@ -18,9 +18,9 @@ def call(name: str, **arguments) -> str:
 def serve(db):
     servers = []
 
-    def start(replies):
+    def start(replies, **kwargs):
         model = ScriptedModel(replies)
-        server = make_server(Agent(model, db, mode="agent"), "127.0.0.1", 0)
+        server = make_server(Agent(model, db, mode="agent"), "127.0.0.1", 0, **kwargs)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         servers.append(server)
         return f"http://127.0.0.1:{server.server_address[1]}", model
@@ -31,8 +31,9 @@ def serve(db):
         s.server_close()
 
 
-def post(url: str, body: bytes) -> tuple[int, dict]:
-    req = urllib.request.Request(url + "/api/ask", data=body, headers={"Content-Type": "application/json"})
+def post(url: str, body: bytes, **headers: str) -> tuple[int, dict]:
+    headers = {"Content-Type": "application/json", **{k.replace("_", "-"): v for k, v in headers.items()}}
+    req = urllib.request.Request(url + "/api/ask", data=body, headers=headers)
     try:
         with urllib.request.urlopen(req) as r:
             return r.status, json.loads(r.read())
@@ -91,3 +92,38 @@ def test_unknown_paths_are_404(serve):
     with pytest.raises(urllib.error.HTTPError) as e:
         urllib.request.urlopen(url + "/nope")
     assert e.value.code == 404
+
+
+QUESTION = json.dumps({"question": "Average rent in Astoria?"}).encode()
+DECLINE = call("answer", kind="decline", text="The data has no rents.")
+
+
+@pytest.mark.parametrize("headers, status", [
+    ({"Content_Type": "text/plain"}, 415),
+    ({"Origin": "https://evil.example"}, 403),
+    ({"Origin": "null"}, 403),
+    ({"Origin": "http://127.0.0.1:1"}, 403),  # another server on this machine
+    # DNS rebinding: evil.example now points at 127.0.0.1, so Origin and Host agree.
+    ({"Origin": "http://evil.example", "Host": "evil.example"}, 403),
+])
+def test_other_sites_cannot_ask(serve, headers, status):
+    url, model = serve([DECLINE])
+    got, r = post(url, QUESTION, **headers)
+    assert got == status and "error" in r
+    assert model.calls == []
+
+
+@pytest.mark.parametrize("host", ["127.0.0.1:8000", "localhost:8000", "LOCALHOST", "[::1]:8000",
+                                  "100.64.0.1:8000", "box.example.ts.net"])
+def test_the_page_itself_can_ask(serve, host):
+    url, _ = serve([DECLINE], allow_hosts=["box.example.ts.net"])
+    status, r = post(url, QUESTION, Host=host, Origin=f"http://{host.lower()}",
+                     Content_Type="application/json; charset=utf-8")
+    assert status == 200 and r["kind"] == "decline"
+
+
+def test_page_is_not_served_under_an_unknown_name(serve):
+    url, _ = serve([])
+    with pytest.raises(urllib.error.HTTPError) as e:
+        urllib.request.urlopen(urllib.request.Request(url + "/", headers={"Host": "evil.example"}))
+    assert e.value.code == 403

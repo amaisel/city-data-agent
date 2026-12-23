@@ -84,7 +84,7 @@ uv run nyc-agent load
 uv run nyc-agent ask "Which cuisine has the most restaurants?" --model llm:terra -v
 ```
 
-DuckDB is capped at 1 GB of memory and 2 threads, and spills to `data/.spill` past that, so the load and the queries fit a 4 GB machine. On a synthetic 2.1 GB, 6.5 million row stand-in for the 311 download, the Parquet step peaked at 1.1 GB and took 13 seconds; with DuckDB's own default it peaked at 5 GB. Change the cap with `--memory-limit 2GB --threads 4` or the `NYC_AGENT_MEMORY_LIMIT` and `NYC_AGENT_THREADS` variables.
+DuckDB is capped at 1 GB of memory and 2 threads, and spills to `data/.spill` past that, so the load and ordinary queries fit a 4 GB machine; long strings aren't counted, so repeated heavy queries can use several GB. On a synthetic 2.1 GB, 6.5 million row stand-in for the 311 download, the Parquet step peaked at 1.1 GB and took 13 seconds; with DuckDB's own default it peaked at 5 GB. Change the cap with `--memory-limit 2GB --threads 4` or the `NYC_AGENT_MEMORY_LIMIT` and `NYC_AGENT_THREADS` variables.
 
 `--model llm:<name>` calls the [`llm`](https://llm.datasette.io/) CLI once per turn, so any model `llm` knows works. Token counts are read from `llm logs` right after each call, so leave logging on and run one eval at a time. `llm` itself isn't installed by `uv sync`: install it (`uv tool install llm` or `pipx install llm`) with a plugin for your provider. `sol`, `terra`, `luna` and `oss` are my own `llm` aliases for Azure deployments of GPT-6.2 Sol, GPT-6.1 Terra, GPT-6 Luna and gpt-oss-120b, so set your own with `llm aliases set terra <model id>` or pass the model id. Prices for those four aliases are built in; pass `--price-in` and `--price-out` (USD per million tokens) for anything else. Extra flags go through with `--llm-arg`.
 
@@ -96,7 +96,7 @@ uv run nyc-agent serve --model llm:terra      # or --model mlx on the Mac
 
 Then open http://localhost:8000/. Type a question, or pick one of the examples, and the page shows the answer, the SQL behind it, the rows it returned (first 50) and each tool call the model made. It uses only the Python standard library and loads nothing from other sites. One question runs at a time.
 
-It listens on 127.0.0.1 unless you pass `--host`, and it has no login, so only open it beyond your own machine on a network you trust. Every question costs a model call.
+It listens on 127.0.0.1 unless you pass `--host` (to open it under another name, such as a Tailscale name, add `--allow-host NAME`), and it has no login, so only open it beyond your own machine on a network you trust. Every question costs a model call.
 
 ### Evals
 

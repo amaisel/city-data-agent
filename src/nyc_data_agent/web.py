@@ -7,15 +7,23 @@ between threads. The page loads nothing from other sites.
 
 It binds to 127.0.0.1 by default and has no login, so only open it to other
 machines (for example over Tailscale) on a network you trust.
+
+Other sites open in the same browser can't use it: a question must be JSON sent
+from this page, and the address in the Host header must be an IP address,
+localhost, this machine's name, or one passed as `--allow-host`.
 """
 
 from __future__ import annotations
 
+import ipaddress
 import json
+import socket
 import threading
+from collections.abc import Iterable
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
+from urllib.parse import urlsplit
 
 from nyc_data_agent.agent import Agent, Result
 from nyc_data_agent.db import _fmt
@@ -65,8 +73,27 @@ def result_json(r: Result) -> dict[str, Any]:
     return out
 
 
-def make_server(agent: Agent, host: str = "127.0.0.1", port: int = 8000) -> ThreadingHTTPServer:
+def _hostname(netloc: str) -> str:
+    """The host in a "host:port" string, lower case; "" if there is none."""
+    try:
+        return (urlsplit(f"//{netloc}").hostname or "").rstrip(".")
+    except ValueError:
+        return ""
+
+
+def _is_ip(host: str) -> bool:
+    try:
+        ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    return True
+
+
+def make_server(
+    agent: Agent, host: str = "127.0.0.1", port: int = 8000, allow_hosts: Iterable[str] = ()
+) -> ThreadingHTTPServer:
     lock = threading.Lock()
+    names = {"localhost", host.lower(), socket.gethostname().lower(), *(h.lower() for h in allow_hosts)}
 
     class Handler(BaseHTTPRequestHandler):
         server_version = "city-data-agent"
@@ -89,7 +116,18 @@ def make_server(agent: Agent, host: str = "127.0.0.1", port: int = 8000) -> Thre
         def _json(self, status: int, payload: dict[str, Any]) -> None:
             self._send(status, json.dumps(payload).encode(), "application/json")
 
+        def _refused_host(self) -> bool:
+            """Refuse names this server doesn't know: another site's name can be pointed here."""
+            name = _hostname(self.headers.get("Host", ""))
+            if name in names or _is_ip(name):
+                return False
+            self._json(HTTPStatus.FORBIDDEN,
+                       {"error": f"unknown host {name!r}; start the server with --allow-host to use it"})
+            return True
+
         def do_GET(self) -> None:
+            if self._refused_host():
+                return
             if self.path in ("/", "/index.html"):
                 self._send(HTTPStatus.OK, page_html(agent).encode(), "text/html; charset=utf-8")
             else:
@@ -106,8 +144,18 @@ def make_server(agent: Agent, host: str = "127.0.0.1", port: int = 8000) -> Thre
             if length <= 0 or length > MAX_BODY_BYTES:
                 self._json(HTTPStatus.BAD_REQUEST, {"error": "send a JSON body with a question"})
                 return
+            body = self.rfile.read(length)
+            if self._refused_host():
+                return
+            origin = self.headers.get("Origin")  # browsers send it with every POST
+            if origin is not None and origin.partition("://")[2].lower() != self.headers["Host"].lower():
+                self._json(HTTPStatus.FORBIDDEN, {"error": "questions from other sites are refused"})
+                return
+            if self.headers.get_content_type() != "application/json":
+                self._json(HTTPStatus.UNSUPPORTED_MEDIA_TYPE, {"error": "send the question as application/json"})
+                return
             try:
-                question = str(json.loads(self.rfile.read(length))["question"]).strip()
+                question = str(json.loads(body)["question"]).strip()
             except (ValueError, KeyError, TypeError):
                 self._json(HTTPStatus.BAD_REQUEST, {"error": "send a JSON body with a question"})
                 return
