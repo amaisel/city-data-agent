@@ -12,6 +12,7 @@ import itertools
 import json
 import random
 import re
+import time
 import tomllib
 from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable
@@ -199,6 +200,7 @@ def run_eval(
         if q.id in done:
             records.append(done[q.id])
             continue
+        start = time.monotonic()
         try:
             result = agent.ask(q.question)
             g = grade(q, result, db)
@@ -208,7 +210,9 @@ def run_eval(
             rec = {"id": q.id, "level": q.level, "skill": q.skill, "group": q.group,
                    "phrasing": q.phrasing, "question": q.question, "expect": q.expect,
                    "passed": False, "miss": "no_answer", "detail": f"error: {e}", "kind": "none",
-                   "text": "", "sql": None, "steps": 0, "retries": 0, "seconds": 0.0,
+                   "text": "", "sql": None, "steps": 0, "retries": 0,
+                   # Time spent before the failure, e.g. a timeout. Older result files have 0.0 here.
+                   "seconds": round(time.monotonic() - start, 3),
                    "input_tokens": None, "output_tokens": None, "cost_usd": None,
                    "usage_complete": False, "repaired_passed": False, "repaired": False, "error": True}
         rec["run"] = run
