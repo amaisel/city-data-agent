@@ -6,6 +6,8 @@
 
 *Second change, December 23: on Alex's call, the new-mayor questions (u08) also accept a dated before-and-after answer. The rule was committed before Qwen's agent-mode answers were read; Qwen's single-mode score is 105 under it too.*
 
+*Late, not with the results: the Mac script is committed as `scripts/qwen-270-mac.sh`, a copy from the handoff, not read back from the Mac. The repaired intervals, median times and run-for-run p-values are in `results/qwen-270/compare/analysis.txt`, not all in the write-up.*
+
 ## What was already seen
 
 - **The earlier 60-question run.** In December 2026, the same model scored 20 of 60 strict and 27 of 60 format-repaired on `evals/questions.toml` in single mode (`results/ladder/qwen-single-old.jsonl`). Its misses were mostly malformed answer JSON and guessed column names. That run is the reason for this one, and it shapes the hypotheses below.

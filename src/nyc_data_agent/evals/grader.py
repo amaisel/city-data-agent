@@ -68,7 +68,7 @@ class Question:
     also_accept: tuple[str, ...] = ()
     ranked_ok: bool = False
     # A question to ask about can also pass with an answer that reads it a
-    # fair way: its query must run, its text and query must match answer_ok,
+    # fair way: its query must run, and its text must match answer_ok
     # and must not match answer_bad (both case-insensitive regular expressions).
     answer_ok: str = ""
     answer_bad: str = ""
@@ -92,7 +92,7 @@ def grade(question: Question, result: Result, db: Database) -> Grade:
         if result.kind == "none":
             return Grade(False, "no_answer", result.stopped or "")
         if question.answer_ok and result.sql:
-            said = f"{result.text}\n{result.sql}"
+            said = result.text
             fair = re.search(question.answer_ok, said, re.IGNORECASE) and not (
                 question.answer_bad and re.search(question.answer_bad, said, re.IGNORECASE))
             if fair:

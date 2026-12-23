@@ -344,3 +344,24 @@ def test_unknown_skip_group_is_an_error():
          "skip_groups": ["t99-2023"]}
     with pytest.raises(ValueError, match="skip_groups"):
         expand_templates([t], {"year": [{"year": "2024"}]})
+
+
+@pytest.mark.parametrize("text, ok", [
+    ("Noise complaints fell after the mayor took office on January 1, 2026, compared with 2025.", True),
+    ("Before he took office (Jan-Nov 2025) and after (Jan-Nov 2026), complaints fell.", True),
+    ("The new term (2026) shows fewer complaints than 2025.", True),
+    ("To determine the change, compare 2025 with 2026.", True),
+    ("From the start of 2024 through 2026, complaints fell.", True),
+    ("After the new mayor took office on January 1 2025, complaints rose through 2026.", False),
+    ("Complaints rose after Mayor Adams began his term on 2022-01-01, through 2026.", False),
+    ("Rat complaints rose after the mayor took office in early 2025.", False),
+    ("Complaints went down.", False),
+])
+def test_new_mayor_rule_as_written_in_templates(db, text, ok):
+    (q,) = [q for q in load_questions(TEMPLATES) if q.id == "u08-noisecomplaints-p0"]
+    assert q.answer_ok and q.answer_bad and not q.answerable
+    from nyc_data_agent.agent import Result
+    from nyc_data_agent.evals.grader import grade
+    res = Result(question=q.question, mode="agent", model="m", kind="answer", text=text,
+                 sql="SELECT count(*) FROM zip_areas")
+    assert grade(q, res, db).passed is ok
