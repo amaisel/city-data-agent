@@ -201,7 +201,13 @@ def _eval_run(args: argparse.Namespace, db: Database) -> int:
         questions = [q for q in questions if q.id in set(args.only)]
         qset += "-only"
     if args.sample:
-        questions = sample_groups(questions, args.sample, args.seed)
+        # Sample from every group, skipped ones included, so a skip doesn't change
+        # which groups a seed picks; then drop the skipped ones.
+        keep = {q.id for q in questions}
+        every = load_questions(args.questions, phrasings=args.phrasings, keep_skipped=True)
+        if args.only:
+            every = [q for q in every if q.id in set(args.only)]
+        questions = [q for q in sample_groups(every, args.sample, args.seed) if q.id in keep]
         qset += f"-sample{args.sample}s{args.seed}"
     if args.phrasings:
         qset += f"-p{args.phrasings}"
@@ -261,11 +267,16 @@ def _regrade(args: argparse.Namespace, db: Database) -> int:
     from nyc_data_agent.evals.runner import load_questions, summarize
 
     questions = {q.id: q for q in load_questions(args.questions)}
+    # A group taken out of the set (a false premise, say) leaves the file too.
+    # Only skipped groups are dropped; any other unknown id is kept as it was.
+    skipped = {q.id for q in load_questions(args.questions, keep_skipped=True)} - set(questions)
     args.out.mkdir(parents=True, exist_ok=True)
     for path in args.files:
         lines = [json.loads(x) for x in path.read_text().strip().splitlines()]
         recs = [r for r in lines if "id" in r]
-        changed = []
+        dropped = [r["id"] for r in recs if r["id"] in skipped]
+        recs = [r for r in recs if r["id"] not in skipped]
+        changed = [f"{i} dropped: no longer in the question set" for i in dropped]
         for rec in recs:
             q = questions.get(rec["id"])
             if q is None or rec.get("error"):

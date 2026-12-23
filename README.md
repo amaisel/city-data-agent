@@ -16,10 +16,10 @@ The answer always comes with the query behind it and the rows it returned.
 
 First version, now run once on the real data.
 
-- **Works, tested:** the data loader, the read-only query layer, the agent loop in all three modes, both model backends' plumbing, the grader, the eval runner, the report and the web page. The tests build a small made-up database through the real load path and drive the agent with scripted models (137 tests, run in CI).
+- **Works, tested:** the data loader, the read-only query layer, the agent loop in all three modes, both model backends' plumbing, the grader, the eval runner, the report and the web page. The tests build a small made-up database through the real load path and drive the agent with scripted models (about 200 tests, run in CI).
 - **Loaded for real:** the first full load (December 2026) built 10.9 million 311 requests, 1.6 million NYPD complaints, 295,000 restaurant inspection rows, 684,000 street trees and 177 ZIP areas.
 - **First model results:** GPT-6.1 Terra has run all 60 questions in all three modes. See [Results](#results).
-- **Larger eval:** gpt-oss-120b, GPT-6 Luna, GPT-6.1 Terra and GPT-6.2 Sol on the 270 templated question groups, with repeats and rewordings. See the [write-up](WRITEUP.md), and [docs/model-ladder.md](docs/model-ladder.md) for the run-by-run detail.
+- **Larger eval:** gpt-oss-120b, GPT-6 Luna, GPT-6.1 Terra and GPT-6.2 Sol on 269 templated question groups, with repeats and rewordings. See the [write-up](WRITEUP.md), and [docs/model-ladder.md](docs/model-ladder.md) for the run-by-run detail.
 - **Local model:** Qwen3.5-4B on a MacBook Air has run `single` mode on the 60 questions (20/60, 27/60 with format repair).
 - **Still to do:** a person still has to check the reference answers on the real data (`nyc-agent eval refs`).
 
@@ -36,7 +36,7 @@ First version, now run once on the real data.
 
 Each table keeps a dozen or so useful columns, typed and cleaned (five-digit ZIP codes, real dates, missing coordinates as NULL, duplicates dropped). Every column carries a plain-English comment, which is what the agent reads when it describes a table.
 
-The data comes from [NYC Open Data](https://opendata.cityofnewyork.us/) under its [terms of use](https://www.nyc.gov/home/terms-of-use.page). Nothing is committed to this repo: `nyc-agent load` downloads it to `data/`. With the default start date the 311 table is the big one, around 3 million rows a year, so the first load takes a while and a couple of GB of disk. A free [Socrata app token](https://data.cityofnewyork.us/profile/edit/developer_settings) in `SOCRATA_APP_TOKEN` avoids rate limits.
+The data comes from [NYC Open Data](https://opendata.cityofnewyork.us/) under its [terms of use](https://www.nyc.gov/home/terms-of-use.page). Nothing is committed to this repo: `nyc-agent load` downloads it to `data/`. With the default start date the 311 table is the big one, around 3 million rows a year, so the first load takes a while and several GB of disk (about 4 GB in one fresh load). A free [Socrata app token](https://data.cityofnewyork.us/profile/edit/developer_settings) in `SOCRATA_APP_TOKEN` avoids rate limits.
 
 The ZIP code handling comes from [mappiness](https://github.com/amaisel/mappiness), which uses the same datasets: ZIP areas merge small ZIP codes, and some newer ZIP codes (11249 in Williamsburg) appear only in an area's label, so joins go through `zip_lookup`.
 
@@ -86,7 +86,7 @@ uv run nyc-agent ask "Which cuisine has the most restaurants?" --model llm:terra
 
 DuckDB is capped at 1 GB of memory and 2 threads, and spills to `data/.spill` past that, so the load and the queries fit a 4 GB machine. On a synthetic 2.1 GB, 6.5 million row stand-in for the 311 download, the Parquet step peaked at 1.1 GB and took 13 seconds; with DuckDB's own default it peaked at 5 GB. Change the cap with `--memory-limit 2GB --threads 4` or the `NYC_AGENT_MEMORY_LIMIT` and `NYC_AGENT_THREADS` variables.
 
-`--model llm:<name>` calls the [`llm`](https://llm.datasette.io/) CLI once per turn, so any model `llm` knows works. Token counts are read from `llm logs` right after each call, so leave logging on and run one eval at a time. Prices for `sol`, `terra`, `luna` and `oss` are built in; pass `--price-in` and `--price-out` (USD per million tokens) for anything else. Extra flags go through with `--llm-arg`.
+`--model llm:<name>` calls the [`llm`](https://llm.datasette.io/) CLI once per turn, so any model `llm` knows works. Token counts are read from `llm logs` right after each call, so leave logging on and run one eval at a time. `llm` itself isn't installed by `uv sync`: install it (`uv tool install llm` or `pipx install llm`) with a plugin for your provider. `sol`, `terra`, `luna` and `oss` are my own `llm` aliases for Azure deployments of GPT-6.2 Sol, GPT-6.1 Terra, GPT-6 Luna and gpt-oss-120b, so set your own with `llm aliases set terra <model id>` or pass the model id. Prices for those four aliases are built in; pass `--price-in` and `--price-out` (USD per million tokens) for anything else. Extra flags go through with `--llm-arg`.
 
 ### Web page
 
@@ -109,7 +109,7 @@ uv run nyc-agent eval report                                 # markdown table of
 
 Each run writes `results/<time>-<model>-<mode>.jsonl`: per question, pass or miss, the miss label, the final SQL, steps, retries, seconds, tokens and cost.
 
-A rough guide to cost with Terra ($1 in / $5 out per million tokens): `single` sends the schema once per question, `agent` and `retry` send a growing conversation over several turns. With 60 questions, expect roughly $0.25 for `single` and $1 to $3 each for `agent` and `retry`, so $3 to $6 for all three. This is an estimate from prompt sizes, not a measured run. Try `--only` on a few questions first and check `llm logs`.
+A rough guide to cost with Terra ($1 in / $5 out per million tokens): `single` sends the schema once per question, `agent` and `retry` send a growing conversation over several turns. The measured first run on 60 questions cost $0.22 for `single`, $0.50 for `agent` and $0.49 for `retry` (59 of 60 questions priced), about $1.20 for all three. Try `--only` on a few questions first and check `llm logs`.
 
 ### Tests
 
@@ -137,7 +137,7 @@ Reference answers are computed on your own database at grading time, so they fol
 
 ### The bigger set: templates, repeats and statistics
 
-Sixty questions run once can't tell a two-point difference from noise, so `evals/templates.toml` grows the set. Each template is one kind of question with placeholders (borough, year, complaint type, offense level, landmark and radius, and so on), and expands into every combination of its values: 270 question groups (226 answerable, 44 to ask about or decline), each tagged with a skill (`count`, `top1`, `topN`, `dedup`, `per_capita`, `per_capita_zip`, `change`, `date_math`, `distance`, `join`, `ambiguous`, `unanswerable`). Every group is written three ways, so 810 questions in all, which tests whether a model's answer survives a rewording.
+Sixty questions run once can't tell a two-point difference from noise, so `evals/templates.toml` grows the set. Each template is one kind of question with placeholders (borough, year, complaint type, offense level, landmark and radius, and so on), and expands into every combination of its values: 269 question groups (225 answerable, 44 to ask about or decline; one rodent group with a false premise is left out), each tagged with a skill (`count`, `top1`, `topN`, `dedup`, `per_capita`, `per_capita_zip`, `change`, `date_math`, `distance`, `join`, `ambiguous`, `unanswerable`). Every group is written three ways, so 807 questions in all, which tests whether a model's answer survives a rewording.
 
 ```bash
 uv run nyc-agent eval refs --questions evals/templates.toml --check           # flag empty or failing references
@@ -167,11 +167,11 @@ First run on the real data, GPT-6.1 Terra through `llm`, December 2026. One run 
 |---|---|---|---|---|---|---|---|---|
 | GPT-6.1 Terra | single | 59/60 | 26/26 | 21/22 | 12/12 | 5.5 | 162,477 / 12,164 | $0.22 |
 | GPT-6.1 Terra | agent | 58/60 | 26/26 | 20/22 | 12/12 | 21.5 | 268,185 / 45,776 | $0.50 |
-| GPT-6.1 Terra | retry | 58/60 | 26/26 | 21/22 | 11/12 | 21.2 | not recorded | not recorded |
+| GPT-6.1 Terra | retry | 58/60 | 26/26 | 21/22 | 11/12 | 21.2 | 268,316 / 43,489 (59 of 60) | $0.49 (59 of 60) |
 
 What the misses were:
 
-- **q52** (all three modes): "did Manhattan or Brooklyn have more rodent complaints per 1,000 residents?" The model's text answer was right (Manhattan, 5.32 vs 4.25), but its query returned both boroughs and the reference returns only the winner, so the grader counts a row-count miss. The grader is strict here.
+- **q52** (all three modes): "did Manhattan or Brooklyn have more rodent complaints per 1,000 residents?" In agent and retry mode the text answer was right (Manhattan, 5.32 vs 4.25); in single mode the text named no borough. In all three the query returned both boroughs and the reference returns only the winner, so the grader counts a row-count miss. The grader compares only the final query's rows, never the text.
 - **q42** (agent): "which borough has the most restaurants per 1,000 residents?" The text answer named the right borough (Manhattan), but the query returned all five boroughs ranked instead of the top one.
 - **q19** (retry): the `llm` call itself failed on that question, so the run recorded no answer. It's an infrastructure error, not a wrong answer.
 
@@ -179,7 +179,7 @@ What this does and doesn't show:
 
 - A strong API model finds the question set easy, and one call with the whole schema (`single`) did as well as letting the model explore, in a quarter of the time and half the cost. The set needs harder Level 2 questions to tell agent designs apart.
 - The reference answers haven't been checked by a person on the real data yet, so a few of these passes and misses may change.
-- Token counts and cost weren't recorded for the retry run.
+- The retry run's token counts and cost cover 59 of its 60 questions: q19's call failed before any were recorded.
 - The larger runs on the templated set (four models, repeats, rewordings) are in the [write-up](WRITEUP.md); the setup, cost and raw files are described in [docs/model-ladder.md](docs/model-ladder.md).
 - Since this run, q42 and q52 ask for only the top borough, q48 asks for the share of crimes reported more than two days late (the median was 0 days), and q60's note no longer suggests answering. Rerun to update the table.
 
@@ -203,7 +203,7 @@ src/nyc_data_agent/
   web.py        the web page (standard library only)
   cli.py        nyc-agent command
 evals/questions.toml   the 60 hand-written questions
-evals/templates.toml   270 templated question groups, three wordings each
+evals/templates.toml   269 templated question groups, three wordings each
 tests/          made-up data built through the real loader, scripted models
 ```
 

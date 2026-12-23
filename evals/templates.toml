@@ -262,6 +262,10 @@ level = 2
 skill = "change"
 params = ["complaint"]
 ranked_ok_phrasings = [2]  # this wording ends in "by borough"
+# Rodent complaints fell in every borough from 2024 to 2025, so the rodent group
+# has a false premise. The right reply is "none rose", which comparing rows can't
+# grade, so the group is left out (269 groups in all).
+skip_groups = ["t09-rodent"]
 phrasings = [
     "Which borough had the largest increase in 311 {complaint} complaints from 2024 to 2025?",
     "Between 2024 and 2025, which borough's 311 {complaint} complaints grew the most?",
