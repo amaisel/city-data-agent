@@ -14,6 +14,7 @@ from nyc_data_agent.models import ScriptedModel
 
 TEMPLATES = Path(__file__).parent.parent / "evals" / "templates.toml"
 QUESTIONS = Path(__file__).parent.parent / "evals" / "questions.toml"
+ROOT_RESULTS = Path(__file__).parent.parent / "results"
 
 
 def test_templates_expand_into_groups_of_wordings():
@@ -325,3 +326,21 @@ def test_false_premise_group_is_left_out_and_regrade_drops_it(tmp_path, db_path,
     lines = [json.loads(x) for x in (out / "run.jsonl").read_text().splitlines()]
     assert [r["id"] for r in lines[:-1]] == ["t17-violations-p0"]
     assert lines[-1]["summary"]["questions"] == 1
+
+
+def test_skipping_a_group_keeps_the_seeded_sample():
+    """The stored rewording run (seed 0, 90 groups) must stay the same set."""
+    every = load_questions(TEMPLATES, keep_skipped=True)
+    kept = {q.id for q in load_questions(TEMPLATES)}
+    picked = {q.group for q in sample_groups(every, 90, 0) if q.id in kept}
+    stored = ROOT_RESULTS / "ladder" / "20261220-063500-llm_oss-single-r0.jsonl"
+    if stored.exists():
+        groups = {json.loads(x)["group"] for x in stored.read_text().splitlines() if '"id"' in x}
+        assert picked == groups
+
+
+def test_unknown_skip_group_is_an_error():
+    t = {"id": "t99", "level": 1, "params": ["year"], "phrasings": ["In {year}?"], "sql": "SELECT 1",
+         "skip_groups": ["t99-2023"]}
+    with pytest.raises(ValueError, match="skip_groups"):
+        expand_templates([t], {"year": [{"year": "2024"}]})

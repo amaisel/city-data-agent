@@ -25,15 +25,19 @@ from nyc_data_agent.evals.repair import repaired_answer
 from nyc_data_agent.models import Model
 
 
-def load_questions(path: str | Path, phrasings: int | None = None) -> list[Question]:
+def load_questions(path: str | Path, phrasings: int | None = None,
+                   keep_skipped: bool = False) -> list[Question]:
     """Questions from questions.toml, or expanded from a templates file.
 
     `phrasings` keeps only the first n wordings of each templated question
     (None keeps them all); it has no effect on hand-written questions.
+    Groups a template lists in `skip_groups` are left out unless `keep_skipped`.
     """
     data = tomllib.loads(Path(path).read_text())
     raw = list(data.get("question", []))
     raw += expand_templates(data.get("template", []), data.get("sets", {}), phrasings)
+    if not keep_skipped:
+        raw = [q for q in raw if not q.get("skipped")]
     questions = []
     seen = set()
     for q in raw:
@@ -78,6 +82,7 @@ def expand_templates(
             if name not in sets:
                 raise ValueError(f"{t['id']}: unknown value set {name!r}")
         wordings = t["phrasings"][:phrasings] if phrasings else t["phrasings"]
+        made: set[str] = set()
         for combo in itertools.product(*(sets[n] for n in names)):
             values: dict[str, str] = {}
             also_accept = list(t.get("also_accept", []))
@@ -85,8 +90,8 @@ def expand_templates(
                 values.update({k: str(v) for k, v in row.items() if not k.startswith("_")})
                 also_accept += row.get("_also_accept", [])
             group = "-".join([t["id"]] + [_slug(next(iter(row.values()))) for row in combo])
-            if group in t.get("skip_groups", []):
-                continue
+            skipped = group in t.get("skip_groups", [])
+            made.add(group)
             for i, wording in enumerate(wordings):
                 try:
                     out.append({
@@ -104,9 +109,13 @@ def expand_templates(
                         # A wording that already names the NYPD or police isn't ambiguous.
                         "also_accept": [] if re.search(r"NYPD|police", wording) else also_accept,
                         "ranked_ok": i in t.get("ranked_ok_phrasings", []),
+                        "skipped": skipped,
                     })
                 except KeyError as e:
                     raise ValueError(f"{t['id']}: placeholder {e} has no value") from e
+        unknown = set(t.get("skip_groups", [])) - made
+        if unknown:
+            raise ValueError(f"{t['id']}: skip_groups names no such group: {sorted(unknown)}")
     return out
 
 
