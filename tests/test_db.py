@@ -1,5 +1,9 @@
+import subprocess
+import sys
+
 import pytest
 
+from nyc_data_agent import db as db_module
 from nyc_data_agent.db import Database, Limits, QueryError
 
 
@@ -73,3 +77,45 @@ def test_limits_cap_memory_and_threads(db_path, monkeypatch):
     monkeypatch.delenv("NYC_AGENT_MEMORY_LIMIT")
     monkeypatch.delenv("NYC_AGENT_THREADS")
     assert Limits.from_env() == Limits("1GB", 2)
+
+
+@pytest.mark.parametrize("sql", [
+    "SELECT repeat('x', 1000000) FROM range(100)",
+    "SELECT list(r) FROM range(10000000) t(r)",
+    "SELECT {'a': [repeat('x', 60000000)]}",
+])
+def test_oversized_results_are_refused(db, sql):
+    with pytest.raises(QueryError, match="too large"):
+        db.query(sql)
+    assert db.query("SELECT 1").rows == [(1,)]
+
+
+def test_spill_to_disk_is_capped(db_path, monkeypatch):
+    monkeypatch.setattr(db_module, "MAX_SPILL", "20MB")
+    with Database(db_path, limits=Limits("100MB", 1)) as d:
+        with pytest.raises(QueryError, match="max_temp_directory_size"):
+            d.query("SELECT r, repeat('x', 1000) AS s FROM range(500000) t(r) ORDER BY hash(r)")
+        assert d.query("SELECT 1").rows == [(1,)]
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="address-space limits are only enforced on Linux")
+def test_one_query_cannot_grow_the_process_without_bound(db_path):
+    # In a child process, since peak memory is counted over a process's whole life.
+    code = """
+import resource, sys
+from nyc_data_agent.db import Database, Limits, QueryError
+before = resource.getrlimit(resource.RLIMIT_AS)
+with Database(sys.argv[1], limits=Limits("200MB", 1)) as d:
+    for sql in ("SELECT repeat('x', 20000000) FROM range(200)", "SELECT list(r) FROM range(60000000) t(r)"):
+        try:
+            d.query(sql)
+        except QueryError as e:
+            print(e)
+        else:
+            sys.exit("not refused")
+    assert d.query("SELECT 1").rows == [(1,)]
+assert resource.getrlimit(resource.RLIMIT_AS) == before
+assert resource.getrusage(resource.RUSAGE_SELF).ru_maxrss < 1_600_000, "grew past the ceiling"
+"""
+    p = subprocess.run([sys.executable, "-c", code, str(db_path)], capture_output=True, text=True)
+    assert p.returncode == 0, p.stderr + p.stdout

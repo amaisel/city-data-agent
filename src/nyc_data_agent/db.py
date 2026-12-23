@@ -7,7 +7,9 @@ accepted, and a query that runs past the timeout is interrupted.
 
 DuckDB's memory and thread use are capped (`Limits`), so a heavy query spills
 to disk instead of growing until a small machine runs out of memory. DuckDB
-otherwise takes up to 80% of RAM.
+otherwise takes up to 80% of RAM. Its own cap doesn't count long strings or the
+rows handed to Python, so a result has a size limit, the spill to disk has one,
+and on Linux the whole process is held to a ceiling while a query runs.
 """
 
 from __future__ import annotations
@@ -15,8 +17,11 @@ from __future__ import annotations
 import datetime as dt
 import decimal
 import os
+import sys
 import threading
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -25,6 +30,9 @@ import duckdb
 
 DEFAULT_ROW_LIMIT = 200
 DEFAULT_TIMEOUT_S = 20.0
+MAX_RESULT_BYTES = 50_000_000  # rows held in Python, measured with sys.getsizeof
+MAX_SPILL = "4GB"  # temporary files one query may write
+QUERY_HEADROOM_BYTES = 1_000_000_000  # process growth allowed past DuckDB's own cap
 
 
 @dataclass(frozen=True)
@@ -113,8 +121,15 @@ class Database:
         self.con = duckdb.connect(
             str(self.path),
             read_only=True,
-            config={"enable_external_access": False, **(limits or Limits.from_env()).config()},
+            config={
+                "enable_external_access": False,
+                "max_temp_directory_size": MAX_SPILL,
+                **(limits or Limits.from_env()).config(),
+            },
         )
+        self._growth_bytes = QUERY_HEADROOM_BYTES + self.con.execute(
+            "SELECT parse_formatted_bytes(current_setting('memory_limit'))"
+        ).fetchone()[0]
         self.con.execute("SET lock_configuration = true")
 
     def close(self) -> None:
@@ -181,11 +196,14 @@ class Database:
         start = time.monotonic()
         timer.start()
         try:
-            cur = self.con.execute(sql)
-            columns = [d[0] for d in cur.description or []]
-            rows = cur.fetchmany(limit + 1)
+            with _memory_ceiling(self._growth_bytes):
+                cur = self.con.execute(sql)
+                columns = [d[0] for d in cur.description or []]
+                rows = _fetch(cur, limit + 1)
         except duckdb.InterruptException as e:
             raise QueryError(f"Query stopped after {self.timeout_s:g} seconds.") from e
+        except MemoryError as e:
+            raise QueryError("Query stopped: it needed too much memory.") from e
         except duckdb.Error as e:
             raise QueryError(_first_line(str(e))) from e
         finally:
@@ -198,6 +216,57 @@ class Database:
             seconds=time.monotonic() - start,
             sql=sql,
         )
+
+
+def _fetch(cur: duckdb.DuckDBPyConnection, n: int) -> list[tuple[Any, ...]]:
+    """Up to n rows, refusing a result over MAX_RESULT_BYTES."""
+    rows: list[tuple[Any, ...]] = []
+    size = 0
+    while len(rows) < n and (row := cur.fetchone()) is not None:
+        size += _size(row)
+        if size > MAX_RESULT_BYTES:
+            raise QueryError(
+                f"The result is too large (over {MAX_RESULT_BYTES // 1_000_000} MB). "
+                "Select fewer or shorter columns, or aggregate."
+            )
+        rows.append(row)
+    return rows
+
+
+def _size(v: Any) -> int:
+    size = sys.getsizeof(v)
+    if size <= MAX_RESULT_BYTES:
+        if isinstance(v, dict):
+            size += sum(_size(k) + _size(x) for k, x in v.items())
+        elif isinstance(v, list | tuple):
+            size += sum(_size(x) for x in v)
+    return size
+
+
+_ceiling_lock = threading.Lock()
+
+
+@contextmanager
+def _memory_ceiling(growth: int) -> Iterator[None]:
+    """Stop the process growing by more than `growth` bytes of address space in this block.
+
+    Allocations past that fail, which DuckDB and Python both report as an error. Linux
+    only: macOS doesn't enforce the limit, so there the other caps have to do.
+    """
+    if sys.platform != "linux":
+        yield
+        return
+    import resource
+
+    with _ceiling_lock:  # the limit belongs to the process, so one query at a time
+        soft, hard = resource.getrlimit(resource.RLIMIT_AS)
+        used = int(Path("/proc/self/statm").read_text().split()[0]) * resource.getpagesize()
+        ceiling = min([used + growth] + [x for x in (soft, hard) if x != resource.RLIM_INFINITY])
+        resource.setrlimit(resource.RLIMIT_AS, (ceiling, hard))
+        try:
+            yield
+        finally:
+            resource.setrlimit(resource.RLIMIT_AS, (soft, hard))
 
 
 def check_select(con: duckdb.DuckDBPyConnection, sql: str) -> str:
