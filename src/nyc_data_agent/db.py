@@ -9,7 +9,9 @@ DuckDB's memory and thread use are capped (`Limits`), so a heavy query spills
 to disk instead of growing until a small machine runs out of memory. DuckDB
 otherwise takes up to 80% of RAM. Its own cap doesn't count long strings or the
 rows handed to Python, so a result has a size limit, the spill to disk has one,
-and on Linux the whole process is held to a ceiling while a query runs.
+and on Linux one query may grow the process by only about 2 GB at the default
+settings. Memory from earlier queries isn't always returned to the system, so
+repeated heavy queries can still add up to several GB.
 """
 
 from __future__ import annotations
@@ -194,9 +196,9 @@ class Database:
         sql = check_select(self.con, sql)
         timer = threading.Timer(self.timeout_s, self.con.interrupt)
         start = time.monotonic()
-        timer.start()
         try:
-            with _memory_ceiling(self._growth_bytes):
+            with _memory_ceiling(self._growth_bytes):  # may wait for another query
+                timer.start()
                 cur = self.con.execute(sql)
                 columns = [d[0] for d in cur.description or []]
                 rows = _fetch(cur, limit + 1)
