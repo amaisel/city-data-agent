@@ -334,9 +334,9 @@ def test_skipping_a_group_keeps_the_seeded_sample():
     kept = {q.id for q in load_questions(TEMPLATES)}
     picked = {q.group for q in sample_groups(every, 90, 0) if q.id in kept}
     stored = ROOT_RESULTS / "ladder" / "20261220-063500-llm_oss-single-r0.jsonl"
-    if stored.exists():
-        groups = {json.loads(x)["group"] for x in stored.read_text().splitlines() if '"id"' in x}
-        assert picked == groups
+    assert stored.exists()
+    groups = {json.loads(x)["group"] for x in stored.read_text().splitlines() if '"id"' in x}
+    assert picked == groups
 
 
 def test_unknown_skip_group_is_an_error():
