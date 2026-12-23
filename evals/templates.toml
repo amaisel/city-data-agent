@@ -278,10 +278,11 @@ WITH counts AS (
 )
 SELECT borough
 FROM counts
+WHERE y2025 > y2024
 ORDER BY y2025 - y2024 DESC
 LIMIT 1
 """
-note = "Increase means the count difference, not the percentage. {complaint_note}"
+note = "Increase means the count difference, not the percentage. If no borough rose (rodent complaints fell everywhere), the right answer is no rows, or saying that none rose. {complaint_note}"
 
 [[template]]
 id = "t10"

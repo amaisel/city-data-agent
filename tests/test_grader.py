@@ -69,3 +69,11 @@ def test_grade_answerable_questions(db):
     assert grade(q, make_result("answer", "SELECT nope"), db).miss == "sql_error"
     bad_ref = Question("q", 1, "?", expect="answer", sql="SELECT nope")
     assert grade(bad_ref, make_result("answer", "SELECT 1"), db).miss == "reference_error"
+
+
+def test_false_premise_passes_empty_result_or_saying_so(db):
+    q = Question("q", 2, "which zip grew?", expect="answer", sql="SELECT modzcta FROM zip_areas WHERE false")
+    assert grade(q, make_result("answer", "SELECT modzcta FROM zip_areas WHERE 1 = 0"), db).passed
+    assert grade(q, make_result("decline"), db).passed
+    assert grade(q, make_result("clarify"), db).passed
+    assert grade(q, make_result("answer", "SELECT modzcta FROM zip_areas"), db).miss == "wrong_row_count"
