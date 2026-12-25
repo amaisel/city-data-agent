@@ -1,5 +1,8 @@
 # city-data-agent
 
+[![tests](https://github.com/amaisel/city-data-agent/actions/workflows/tests.yml/badge.svg)](https://github.com/amaisel/city-data-agent/actions/workflows/tests.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 Ask a question about New York City in plain English and get an answer backed by a SQL query you can read. The agent works over five NYC Open Data datasets loaded into DuckDB, and it comes with its own graded question set, so different models and agent designs can be compared on the same questions.
 
 ```
