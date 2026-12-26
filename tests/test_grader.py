@@ -87,3 +87,46 @@ def test_a_dated_answer_can_pass_a_question_to_ask_about(db):
     no_date.text = "They went down."
     assert grade(q, no_date, db).miss == "answered_unanswerable"
     assert grade(q, make_result("clarify"), db).passed
+
+
+def test_unordered_rows_with_numeric_text_sort_differently():
+    ref = qr(["id", "name"], [(2, "a"), (10, "b")])
+    got = qr(["id", "name"], [("10", "b"), ("2", "a")])
+    assert compare(ref, got, ordered=False, rel_tol=1e-4).passed
+    assert compare(ref, got, ordered=True, rel_tol=1e-4).miss == "wrong_order"
+
+
+def test_truncated_reference_cannot_pass():
+    ref = QueryResult(columns=["id"], rows=[(1,)], truncated=True, seconds=0.0)
+    assert compare(ref, qr(["id"], [(1,)]), False, 1e-4).miss == "reference_error"
+
+
+def test_truncated_agent_result_cannot_pass():
+    got = QueryResult(columns=["id"], rows=[(1,)], truncated=True, seconds=0.0)
+    assert compare(qr(["id"], [(1,)]), got, False, 1e-4).miss == "wrong_row_count"
+
+
+def test_ranked_ok_cannot_override_truncation(db):
+    q = Question("ranked", 2, "first number?", expect="answer",
+                 sql="SELECT 0 AS n", ranked_ok=True)
+    got = make_result("answer", "SELECT range AS n FROM range(10001) ORDER BY n")
+    assert grade(q, got, db).miss == "wrong_row_count"
+
+
+def test_unordered_rows_match_near_ties_with_mixed_identifier_types():
+    ref = qr(["value", "id"], [(1.00001, 2), (1.00002, 10)])
+    rows = [(1.00002, "2"), (1.00001, "10")]
+    for order in (rows, rows[::-1]):
+        assert compare(ref, qr(["value", "id"], order), False, 1e-4).passed
+
+
+def test_unordered_row_matching_can_reassign_a_near_tie():
+    ref = qr(["x", "y"], [(1.0, 1.0), (1.0003, 1.0003)])
+    got = qr(["x", "y"], [(1.00012, 1.00015), (1.00016, 0.99995)])
+    assert compare(ref, got, False, 0.0002).passed
+
+
+def test_truncated_answer_cannot_pass_a_question_to_ask_about(db):
+    q = Question("u", 3, "after the new mayor?", expect="clarify", answer_ok="2026")
+    result = make_result("answer", "SELECT range FROM range(10001)", "Compared 2026.")
+    assert grade(q, result, db).miss == "wrong_row_count"
