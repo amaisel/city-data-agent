@@ -127,7 +127,8 @@ RESTAURANT_INSPECTIONS = Table(
     description=(
         "DOHMH restaurant inspection results. One row per violation cited at an inspection, "
         "so an inspection with three violations has three rows; score and grade repeat on each. "
-        "Restaurants not yet inspected have one row with a NULL inspection_date."
+        "Restaurants not yet inspected have one row with a NULL inspection_date. "
+        "Only restaurants active at load time are included, so past years miss ones that have closed."
     ),
     sources=(
         Source(
@@ -289,7 +290,7 @@ ZIP_AREAS = Table(
         "modzcta": "Five-digit id of the ZIP code area (a ZIP code).",
         "label": "The ZIP codes the area covers, comma-separated, e.g. '10001, 10118'.",
         "borough": "Manhattan, Brooklyn, Queens, Bronx or Staten Island.",
-        "pop_est": "Estimated residents (2019 ACS 5-year estimate).",
+        "pop_est": "Estimated residents (2014-2018 ACS 5-year estimate).",
         "zcta": "Census ZIP Code Tabulation Areas in the area, comma-separated.",
     },
 )

@@ -28,7 +28,7 @@ First version, now run once on the real data.
 | Table | Source | Rows loaded |
 |---|---|---|
 | `service_requests` | [311 Service Requests](https://data.cityofnewyork.us/d/erm2-nwe9) | from the start date on (default: January 1 two years back) |
-| `restaurant_inspections` | [DOHMH Restaurant Inspection Results](https://data.cityofnewyork.us/d/43nn-pn8j) | all (the dataset keeps about three years) |
+| `restaurant_inspections` | [DOHMH Restaurant Inspection Results](https://data.cityofnewyork.us/d/43nn-pn8j) | all (the dataset keeps about three years, for restaurants active today) |
 | `nypd_complaints` | [NYPD Complaints, current year](https://data.cityofnewyork.us/d/5uac-w243) and [historic](https://data.cityofnewyork.us/d/qgea-i56i) | reported on or after the start date |
 | `street_trees` | [2015 Street Tree Census](https://data.cityofnewyork.us/d/uvpi-gqnh) | all |
 | `zip_areas` | [Modified ZIP Code Tabulation Areas](https://data.cityofnewyork.us/d/pri4-ifjk) | all, with population estimates |
@@ -124,7 +124,7 @@ uv run ruff check src tests
 `evals/questions.toml` holds 60 questions in three levels:
 
 - **Level 1 (26):** one table, such as "How many felony complaints were reported to the NYPD in 2025?" or "Which police precinct had the most crimes reported in 2025?"
-- **Level 2 (22):** joins, location and date math, such as rodent complaints per 1,000 residents by ZIP area, living trees within 500 m of Times Square, the borough with the fewest felonies per resident, or the median days between a crime and its report
+- **Level 2 (22):** joins, location and date math, such as rodent complaints per 1,000 residents by ZIP area, living trees within 500 m of Times Square, the borough with the fewest felonies per resident, or the share of crimes reported more than two days after they happened
 - **Level 3 (12):** vague or unanswerable, such as "What's the best neighborhood in NYC?" or "What is the average rent in Astoria?", where the right move is to ask or decline
 
 Each question's `note` says how its reference reads the question (which date column, what counts as noise, how ties and missing values are handled). Read those first when checking the references.
@@ -178,7 +178,9 @@ What the misses were:
 What this does and doesn't show:
 
 - A strong API model finds the question set easy, and one call with the whole schema (`single`) did as well as letting the model explore, in a quarter of the time and half the cost. The set needs harder Level 2 questions to tell agent designs apart.
-- The reference answers haven't been checked by a person on the real data yet, so a few of these passes and misses may change.
+- The reference answers haven't been checked by a person on the real data yet, so a few of these passes and misses may change. An AI reviewer wrote its own queries for the 48 answerable questions here, and for the templated set, without seeing the reference queries, and the answers agreed within tolerance. That checks the queries, not whether they are what a person asking would want.
+- A few addresses decide some answers. Two neighboring buildings made 123,785 of the Bronx's 278,958 noise complaints in 2025. Without them, the Bronx would not be the noisiest borough.
+- Per-resident questions divide by 2014-2018 population estimates, so near-ties can flip with newer figures.
 - The retry run's token counts and cost cover 59 of its 60 questions: q19's call failed before any were recorded.
 - The larger runs on the templated set (four models, repeats, rewordings) are in the [write-up](WRITEUP.md); the setup, cost and raw files are described in [docs/model-ladder.md](docs/model-ladder.md).
 - Since this run, q42 and q52 ask for only the top borough, q48 asks for the share of crimes reported more than two days late (the median was 0 days), and q60's note no longer suggests answering. Rerun to update the table.
