@@ -23,7 +23,7 @@ import decimal
 import itertools
 import math
 import re
-from collections import Counter
+from collections import defaultdict, deque
 from dataclasses import dataclass
 from typing import Any
 
@@ -97,10 +97,12 @@ def grade(question: Question, result: Result, db: Database) -> Grade:
                 question.answer_bad and re.search(question.answer_bad, said, re.IGNORECASE))
             if fair:
                 try:
-                    db.query(result.sql, row_limit=GRADE_ROW_LIMIT)
-                    return Grade(True)
+                    got = db.query(result.sql, row_limit=GRADE_ROW_LIMIT)
                 except QueryError as e:
                     return Grade(False, "sql_error", str(e))
+                if got.truncated:
+                    return Grade(False, "wrong_row_count", "agent query exceeded the grading row limit")
+                return Grade(True)
         return Grade(False, "answered_unanswerable")
 
     if result.kind == "none":
@@ -214,7 +216,7 @@ def _same_multiset(a: list[Any], b: list[Any], rel_tol: float) -> bool:
     if all(isinstance(x, float) or x is None for x in a + b):
         sa, sb = sorted(a, key=_sort_key), sorted(b, key=_sort_key)
         return all(_eq(x, y, rel_tol) for x, y in zip(sa, sb))
-    return Counter(map(_text, a)) == Counter(map(_text, b))
+    return _rows_equal([(v,) for v in a], [(v,) for v in b], rel_tol, ordered=False)
 
 
 def _text(v: Any) -> str:
@@ -224,22 +226,68 @@ def _text(v: Any) -> str:
 
 
 def _rows_equal(a: list[tuple], b: list[tuple], rel_tol: float, ordered: bool) -> bool:
-    if not ordered:
-        a = sorted(a, key=lambda r: tuple(_sort_key(v) for v in r))
-        b = sorted(b, key=lambda r: tuple(_sort_key(v) for v in r))
-    def aligned_equal(left: list[tuple], right: list[tuple]) -> bool:
-        return all(
-            all(_eq(x, y, rel_tol) for x, y in zip(ra, rb)) for ra, rb in zip(left, right)
-        )
+    def equal_rows(left: tuple, right: tuple) -> bool:
+        return all(_eq(x, y, rel_tol) for x, y in zip(left, right))
 
-    if aligned_equal(a, b):
-        return True
     if ordered:
-        return False
-    # Numeric and text columns can represent the same values (e.g. ZIP codes)
-    # but sort differently: 2 < 10 numerically, "10" < "2" lexically.
-    # Try a shared text ordering without relaxing the cell equality check.
-    def text_key(row: tuple) -> tuple:
-        return tuple((v is not None, _text(v)) for v in row)
+        return all(equal_rows(left, right) for left, right in zip(a, b))
+    left_sorted = sorted(a, key=lambda row: tuple(_sort_key(v) for v in row))
+    right_sorted = sorted(b, key=lambda row: tuple(_sort_key(v) for v in row))
+    if all(equal_rows(left, right) for left, right in zip(left_sorted, right_sorted)):
+        return True
 
-    return aligned_equal(sorted(a, key=text_key), sorted(b, key=text_key))
+    # Columns without floats on one side have exact keys, even if the other
+    # side represents an identifier as a number. Match only within these groups.
+    exact_columns = [
+        i for i in range(len(a[0]))
+        if not any(isinstance(row[i], float) for row in a)
+        or not any(isinstance(row[i], float) for row in b)
+    ]
+
+    def group_rows(rows: list[tuple]) -> dict[tuple, list[tuple]]:
+        groups = defaultdict(list)
+        for row in rows:
+            key = tuple((row[i] is not None, _text(row[i])) for i in exact_columns)
+            groups[key].append(row)
+        return groups
+
+    left_groups, right_groups = group_rows(a), group_rows(b)
+    if left_groups.keys() != right_groups.keys():
+        return False
+    return all(
+        _match_group(left, right_groups[key], equal_rows)
+        for key, left in left_groups.items()
+    )
+
+
+def _match_group(left, right, equal_rows) -> bool:
+    """Match every row once, reassigning earlier matches when required."""
+    if len(left) != len(right):
+        return False
+    matched_left = {}
+    matched_right = {}
+    for start in range(len(left)):
+        queue = deque([start])
+        seen_left = {start}
+        previous_left = {}
+        free_right = None
+        while queue and free_right is None:
+            i = queue.popleft()
+            for j, row in enumerate(right):
+                if j in previous_left or not equal_rows(left[i], row):
+                    continue
+                previous_left[j] = i
+                if j not in matched_right:
+                    free_right = j
+                    break
+                next_left = matched_right[j]
+                if next_left not in seen_left:
+                    seen_left.add(next_left)
+                    queue.append(next_left)
+        if free_right is None:
+            return False
+        while free_right is not None:
+            i = previous_left[free_right]
+            matched_right[free_right] = i
+            free_right, matched_left[i] = matched_left.get(i), free_right
+    return True
