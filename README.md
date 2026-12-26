@@ -9,7 +9,7 @@ Ask a question about New York City in plain English and get an answer backed by 
 $ uv run nyc-agent ask "Which borough had the most 311 noise complaints in 2025?"
 ```
 
-The answer always comes with the query behind it and the rows it returned.
+When the agent returns a SQL query, the CLI shows it along with any rows it returned or a query error. The agent can also ask for clarification or decline a question.
 
 **Write-up:** [what 5,400 graded answers found](WRITEUP.md): four models, single query against agent, consistency and rewording.
 
