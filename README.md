@@ -23,15 +23,16 @@ query request against letting the agent explore the database.
 |---|---|
 | Is exploration worth the extra calls? | No model scored significantly better with exploration on this question set. |
 | Can a cheaper model be useful? | In single-query mode, GPT-6 Luna cost about one-eighteenth as much per passing response as GPT-6.2 Sol, with a 3 percentage point score gap (95% interval 1.7 to 4.5, resampling question groups). |
-| Where did the cheaper model fail? | Many extra misses concerned rates per 1,000 residents. Nine of 13 such misses involved joins between uppercase borough names and a title-case population table. |
+| Where did the cheaper model fail? | Thirteen of Luna’s 24 extra misses were on rates per 1,000 residents. Nine of those 13 involved joins between uppercase borough names and a title-case population table. |
 
-The [failure analysis](WRITEUP.md) traces the rate errors back to source data
+The [failure analysis](WRITEUP.md#what-i-found) traces the rate errors back to source data
 and query behavior, which gives a concrete next test: clarify the join
 requirements and measure whether the errors recur.
 
-Passing means matching reference SQL results or meeting the criteria for
-clarification or refusal. It does not guarantee that the prose answer is
-correct. Reference questions were corrected after seeing some results, so
+Grades usually come from comparing SQL results with reference results or
+checking whether the model correctly asked for clarification or declined.
+A few questions use special rules, including a date check for the new-mayor
+question. The grader does not verify the correctness of the written answer. Reference questions were corrected after seeing some results, so
 the regraded comparison is not an independent test. A human reference review
 is still outstanding. See the write-up for the full methodology and caveats.
 
