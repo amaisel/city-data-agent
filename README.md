@@ -11,9 +11,30 @@ $ uv run nyc-agent ask "Which borough had the most 311 noise complaints in 2025?
 
 When the agent returns a SQL query, the CLI shows it along with any rows it returned or a query error. The agent can also ask for clarification or decline a question.
 
-**Write-up:** [what 5,400 graded answers found](WRITEUP.md): four models, single query against agent, consistency and rewording.
-
 ![The agent answering a question about Queens street trees, with its SQL and result rows](docs/demo.gif)
+
+## What the evaluations found
+
+The [December 2026 comparison](WRITEUP.md) analyzed 5,384 responses after
+exclusions across four models. It compares sending the schema with a single
+query request against letting the agent explore the database.
+
+| Engineering question | Finding |
+|---|---|
+| Is exploration worth the extra calls? | No model scored significantly better with exploration on this question set. |
+| Can a cheaper model be useful? | In single-query mode, GPT-6 Luna cost about one-eighteenth as much per passing response as GPT-6.2 Sol, with a 3 percentage point score gap (95% interval 1.7 to 4.5, resampling question groups). |
+| Where did the cheaper model fail? | Thirteen of Luna’s 24 extra misses were on rates per 1,000 residents. Nine of those 13 involved joins between uppercase borough names and a title-case population table. |
+
+The [failure analysis](WRITEUP.md#what-i-found) traces the rate errors back to source data
+and query behavior, which gives a concrete next test: clarify the join
+requirements and measure whether the errors recur.
+
+Grades usually come from comparing SQL results with reference results or
+checking whether the model correctly asked for clarification or declined.
+A few questions use special rules, including a date check for the new-mayor
+question. The grader does not verify the correctness of the written answer. Reference questions were corrected after seeing some results, so
+the regraded comparison is not an independent test. A human reference review
+is still outstanding. See the write-up for the full methodology and caveats.
 
 ## Status
 
