@@ -101,6 +101,26 @@ Then open http://localhost:8000/. Type a question, or pick one of the examples, 
 
 It listens on 127.0.0.1 unless you pass `--host` (to open it under another name, such as a Tailscale name, add `--allow-host NAME`), and it has no login, so only open it beyond your own machine on a network you trust. Every question costs a model call.
 
+### Investigate noise complaints
+
+Select **Investigate** on the web page or run:
+
+```bash
+uv run nyc-agent investigate-noise --year 2025
+```
+
+The investigation ranks boroughs by 311 noise reports, then recomputes the
+ranking after excluding the top two address groups in the leading borough.
+The web chart and CLI show both counts and ranks, the excluded addresses,
+observed dates, the data source and the SQL. The investigation uses DuckDB
+and takes no model calls.
+
+On the [December 13 snapshot](docs/grader-replay.md), two addresses accounted
+for 123,785 of the Bronx's 278,958 reports (44.4%). The Bronx fell to third
+with 155,173 reports, and Brooklyn moved to first with 200,007. A new load can
+give different counts as NYC updates the source. See the
+[investigation methodology](docs/noise-investigation.md).
+
 ### Evals
 
 ```bash

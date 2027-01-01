@@ -1,4 +1,4 @@
-"""Command line: load data, ask questions, run and report evals."""
+"""Command line: load data, ask questions, investigate and run evals."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ from pathlib import Path
 
 from nyc_data_agent.agent import MODES, Agent, Result, Step
 from nyc_data_agent.db import Database, Limits, QueryError
+from nyc_data_agent.investigation import DEFAULT_YEAR, METHOD, SOURCE, investigate_noise
 from nyc_data_agent.models import DEFAULT_MLX_MODEL, load_model
 
 DEFAULT_DATA = Path("data")
@@ -39,6 +40,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("question", nargs="?")
     _model_args(ap)
     ap.add_argument("--verbose", "-v", action="store_true", help="show every tool call")
+
+    ip = sub.add_parser("investigate-noise", help="check how two addresses affect the 311 noise ranking")
+    ip.add_argument("--year", type=int, default=DEFAULT_YEAR)
 
     wp = sub.add_parser("serve", help="a web page for asking questions")
     _model_args(wp)
@@ -101,6 +105,9 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.cmd == "ask":
         return _ask(args, db)
+    if args.cmd == "investigate-noise":
+        with db:
+            return _investigate_noise(args.year, db)
     if args.cmd == "serve":
         return _serve(args, db)
     if args.eval_cmd == "run":
@@ -175,6 +182,32 @@ def _ask(args: argparse.Namespace, db: Database) -> int:
         if not q:
             return 0
         _print_result(agent.ask(q))
+
+
+def _investigate_noise(year: int, db: Database) -> int:
+    try:
+        report = investigate_noise(db, year)
+    except (QueryError, ValueError) as e:
+        print(f"Noise investigation failed: {e}", file=sys.stderr)
+        return 1
+    print(f"NYC 311 noise complaints in {year}")
+    print(report.summary)
+    print(report.date_note)
+    print(f"Source: {SOURCE}")
+    if report.loaded_at:
+        print(f"Database loaded: {report.loaded_at}")
+    print(METHOD)
+    if report.ranking.rows:
+        print("\nBorough         Reported (rank)     After exclusion (rank)")
+        for borough, reported, adjusted, _, before_rank, after_rank in report.ranking.rows:
+            print(f"{borough.title():<15} {reported:>8,} (#{before_rank}) {adjusted:>20,} (#{after_rank})")
+        sites = report.ranking.rows[0][3] or []
+        if sites:
+            print("\nExcluded addresses and their counts")
+            for site in sites:
+                print(f"  {site['address']}  {site['complaints']:,}")
+    print(f"\nRanking SQL\n{report.ranking.sql}\n\nDate coverage SQL\n{report.coverage.sql}")
+    return 0
 
 
 def _serve(args: argparse.Namespace, db: Database) -> int:
