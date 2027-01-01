@@ -119,7 +119,9 @@ On the [December 13 snapshot](docs/grader-replay.md), two addresses accounted
 for 123,785 of the Bronx's 278,958 reports (44.4%). The Bronx fell to third
 with 155,173 reports, and Brooklyn moved to first with 200,007. A new load can
 give different counts as NYC updates the source. See the
-[investigation methodology](docs/noise-investigation.md).
+[investigation methodology](docs/noise-investigation.md). The
+[noise case study](docs/noise-case-study.md) compares the Bronx demo with
+the Upper West Side’s drop in helicopter reports and includes runnable SQL.
 
 ### Evals
 
