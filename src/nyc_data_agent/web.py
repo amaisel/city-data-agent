@@ -345,7 +345,7 @@ function complaintChart(rows) {
       bar.max = max;
       bar.value = value;
       bar.setAttribute("aria-hidden", "true");
-      td.append(el("span", value.toLocaleString()), el("span", " · #" + rank, "meta"), bar);
+      td.append(el("span", value.toLocaleString()), el("span", rank === null ? " · —" : " · #" + rank, "meta"), bar);
     }
   }
   return chart;
@@ -366,7 +366,10 @@ noiseForm.addEventListener("submit", async (ev) => {
       noiseStatus.replaceChildren(el("p", report.error || "The investigation failed.", "error"));
       return;
     }
-    noiseStatus.replaceChildren(el("p", report.summary, "answer"));
+    noiseStatus.replaceChildren(
+      el("h3", "311 noise complaints in " + report.year),
+      el("p", report.summary, "answer")
+    );
     const rows = report.ranking.rows;
     if (rows.length) {
       noiseOut.append(complaintChart(rows));

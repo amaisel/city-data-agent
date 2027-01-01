@@ -101,9 +101,9 @@ SELECT area_type, area, reported, top_two,
            PARTITION BY area_type ORDER BY reported DESC
        ) END AS borough_rank,
        CASE WHEN area_type = 'Borough' THEN after_exclusion END AS borough_after_exclusion,
-       CASE WHEN area_type = 'Borough' THEN rank() OVER (
-           PARTITION BY area_type ORDER BY after_exclusion DESC
-       ) END AS borough_rank_after_exclusion
+       CASE WHEN area_type = 'Borough' AND max(after_exclusion) OVER (PARTITION BY area_type) > 0
+           THEN rank() OVER (PARTITION BY area_type ORDER BY after_exclusion DESC)
+       END AS borough_rank_after_exclusion
 FROM adjusted
 ORDER BY area_type, reported DESC, area;
 ```

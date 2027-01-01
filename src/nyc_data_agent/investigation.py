@@ -21,7 +21,8 @@ METHOD = (
 )
 
 COVERAGE_SQL = """
-SELECT min(created_date)::DATE AS first_date, max(created_date)::DATE AS last_date
+SELECT min(created_date)::DATE AS first_date, max(created_date)::DATE AS last_date,
+       count(*) FILTER (WHERE created_date >= DATE '{start}' AND created_date < DATE '{end}') AS year_requests
 FROM service_requests
 """
 
@@ -58,7 +59,7 @@ WITH by_address AS (
 )
 SELECT borough, reported, adjusted, excluded_addresses,
        rank() OVER (ORDER BY reported DESC) AS reported_rank,
-       rank() OVER (ORDER BY adjusted DESC) AS adjusted_rank
+       CASE WHEN max(adjusted) OVER () > 0 THEN rank() OVER (ORDER BY adjusted DESC) END AS adjusted_rank
 FROM totals
 ORDER BY reported_rank, borough
 """
@@ -73,7 +74,7 @@ class NoiseInvestigation:
 
     @property
     def date_note(self) -> str:
-        first, last = self.coverage.rows[0]
+        first, last, _ = self.coverage.rows[0]
         if first is None:
             return "The 311 table contains no dated requests."
         note = f"Observed 311 dates in this load are {first} through {last}."
@@ -84,6 +85,8 @@ class NoiseInvestigation:
     @property
     def summary(self) -> str:
         if not self.ranking.rows:
+            if self.coverage.rows[0][2] == 0:
+                return f"This load contains no 311 requests for {self.year}."
             return f"No noise complaints with a recognized borough were found for {self.year}."
         borough, reported, _, sites, _, _ = self.ranking.rows[0]
         baseline_leaders = _leaders(self.ranking.rows, 1)
@@ -109,6 +112,7 @@ class NoiseInvestigation:
 
     def as_dict(self) -> dict[str, Any]:
         return {
+            "year": self.year,
             "summary": self.summary,
             "method": METHOD,
             "date_note": self.date_note,
@@ -133,6 +137,6 @@ def investigate_noise(db: Database, year: int) -> NoiseInvestigation:
         raise ValueError(f"Enter a whole year from {MIN_YEAR} to {MAX_YEAR}.")
     start, end = dt.date(year, 1, 1), dt.date(year + 1, 1, 1)
     ranking = db.query(RANKING_SQL.format(start=start, end=end), row_limit=5)
-    coverage = db.query(COVERAGE_SQL, row_limit=1)
+    coverage = db.query(COVERAGE_SQL.format(start=start, end=end), row_limit=1)
     loaded = db.meta().get("service_requests", {}).get("loaded_at")
     return NoiseInvestigation(year, ranking, coverage, loaded.isoformat(sep=" ") if loaded else None)

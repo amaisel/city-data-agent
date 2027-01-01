@@ -129,7 +129,6 @@ def test_page_is_not_served_under_an_unknown_name(serve):
     assert e.value.code == 403
 
 
-
 def test_noise_investigation_through_web(serve):
     url, model = serve([])
     with urllib.request.urlopen(url + "/") as response:
@@ -137,9 +136,21 @@ def test_noise_investigation_through_web(serve):
     endpoint = "/api/investigate-noise"
     status, report = post(url, b'{"year": 2025}', path=endpoint)
     assert status == 200 and model.calls == []
+    assert report["year"] == 2025
     assert report["ranking"]["rows"][0][:3] == ["BROOKLYN", 6, 0]
     assert "Manhattan led after the exclusion" in report["summary"]
     assert "2025-01-01" in report["ranking"]["sql"]
     assert report["loaded_at"]
     assert post(url, b'{"year": true}', path=endpoint)[0] == 400
     assert post(url, b'{"year": 2025}', path=endpoint, Origin="https://elsewhere.example")[0] == 403
+
+
+def test_noise_investigation_returns_requested_year_and_no_rank_for_zero_remaining(serve):
+    url, _ = serve([])
+    endpoint = "/api/investigate-noise"
+    status, report = post(url, b'{"year": 2024}', path=endpoint)
+    assert status == 200
+    assert report["year"] == 2024
+    [(borough, reported, adjusted, _, before_rank, after_rank)] = report["ranking"]["rows"]
+    assert (borough, reported, adjusted, before_rank, after_rank) == ("MANHATTAN", 20, 0, 1, None)
+    assert "Zero reports remained" in report["summary"]

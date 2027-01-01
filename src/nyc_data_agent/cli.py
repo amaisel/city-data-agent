@@ -200,7 +200,8 @@ def _investigate_noise(year: int, db: Database) -> int:
     if report.ranking.rows:
         print("\nBorough         Reported (rank)     After exclusion (rank)")
         for borough, reported, adjusted, _, before_rank, after_rank in report.ranking.rows:
-            print(f"{borough.title():<15} {reported:>8,} (#{before_rank}) {adjusted:>20,} (#{after_rank})")
+            adjusted_rank = f"#{after_rank}" if after_rank is not None else "—"
+            print(f"{borough.title():<15} {reported:>8,} (#{before_rank}) {adjusted:>20,} ({adjusted_rank})")
         sites = report.ranking.rows[0][3] or []
         if sites:
             print("\nExcluded addresses and their counts")
