@@ -26,7 +26,8 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from nyc_data_agent.agent import Agent, Result
-from nyc_data_agent.db import _fmt
+from nyc_data_agent.db import QueryError, _fmt
+from nyc_data_agent.investigation import DEFAULT_YEAR, MAX_YEAR, MIN_YEAR, investigate_noise
 
 MAX_QUESTION_CHARS = 500
 MAX_BODY_BYTES = 8_000
@@ -134,7 +135,7 @@ def make_server(
                 self._json(HTTPStatus.NOT_FOUND, {"error": "not found"})
 
         def do_POST(self) -> None:
-            if self.path != "/api/ask":
+            if self.path not in ("/api/ask", "/api/investigate-noise"):
                 self._json(HTTPStatus.NOT_FOUND, {"error": "not found"})
                 return
             try:
@@ -142,7 +143,7 @@ def make_server(
             except ValueError:
                 length = -1
             if length <= 0 or length > MAX_BODY_BYTES:
-                self._json(HTTPStatus.BAD_REQUEST, {"error": "send a JSON body with a question"})
+                self._json(HTTPStatus.BAD_REQUEST, {"error": "send a JSON request body"})
                 return
             body = self.rfile.read(length)
             if self._refused_host():
@@ -152,7 +153,10 @@ def make_server(
                 self._json(HTTPStatus.FORBIDDEN, {"error": "questions from other sites are refused"})
                 return
             if self.headers.get_content_type() != "application/json":
-                self._json(HTTPStatus.UNSUPPORTED_MEDIA_TYPE, {"error": "send the question as application/json"})
+                self._json(HTTPStatus.UNSUPPORTED_MEDIA_TYPE, {"error": "send the request as application/json"})
+                return
+            if self.path == "/api/investigate-noise":
+                self._investigate_noise(body)
                 return
             try:
                 question = str(json.loads(body)["question"]).strip()
@@ -171,6 +175,23 @@ def make_server(
                     return
             self._json(HTTPStatus.OK, result_json(result))
 
+        def _investigate_noise(self, body: bytes) -> None:
+            try:
+                year = json.loads(body)["year"]
+            except (ValueError, KeyError, TypeError):
+                self._json(HTTPStatus.BAD_REQUEST, {"error": "Send a JSON body with a year."})
+                return
+            with lock:
+                try:
+                    report = investigate_noise(agent.db, year)
+                except ValueError as e:
+                    self._json(HTTPStatus.BAD_REQUEST, {"error": str(e)})
+                    return
+                except QueryError as e:
+                    self._json(HTTPStatus.SERVICE_UNAVAILABLE, {"error": f"The investigation query failed: {e}"})
+                    return
+            self._json(HTTPStatus.OK, report.as_dict())
+
     return ThreadingHTTPServer((host, port), Handler)
 
 
@@ -183,6 +204,9 @@ def page_html(agent: Agent) -> str:
         _PAGE.replace("{{model}}", _esc(f"{model}, {agent.mode} mode"))
         .replace("{{examples}}", examples)
         .replace("{{max}}", str(MAX_QUESTION_CHARS))
+        .replace("{{year}}", str(DEFAULT_YEAR))
+        .replace("{{min_year}}", str(MIN_YEAR))
+        .replace("{{max_year}}", str(MAX_YEAR))
     )
 
 
@@ -218,6 +242,20 @@ _PAGE = """<!doctype html>
   .meta, .note { color: var(--muted); font-size: .85rem; }
   .error { color: #b91c1c; }
   details { margin: .75rem 0; }
+  .investigation { border-top: 1px solid var(--line); margin-top: 2rem; padding: 1rem 0; }
+  .investigation h2 { font-size: 1.25rem; margin: 0 0 .3rem; }
+  .investigation form { align-items: center; flex-wrap: wrap; margin-top: .75rem; }
+  .investigation input { flex: 0 1 auto; width: 5.5rem; }
+  .chart { width: 100%; table-layout: fixed; }
+  .chart th:first-child { width: 28%; }
+  .chart th, .chart td { padding: .35rem .4rem; overflow-wrap: anywhere; }
+  .chart meter { display: block; width: 100%; height: .7rem; }
+  .chart td { font-variant-numeric: tabular-nums; }
+  .chart tbody th { text-transform: capitalize; }
+  .chart meter::-webkit-meter-optimum-value { background: #2563eb; }
+  .chart .adjusted::-webkit-meter-optimum-value { background: #0f766e; }
+  .chart meter::-moz-meter-bar { background: #2563eb; }
+  .chart .adjusted::-moz-meter-bar { background: #0f766e; }
 </style>
 </head>
 <body>
@@ -230,6 +268,17 @@ Every answer shows the SQL behind it. Running {{model}}.</p>
 </form>
 <div class="examples">{{examples}}</div>
 <div id="out"></div>
+<section class="investigation" aria-labelledby="noise-title">
+  <h2 id="noise-title">Investigate 311 noise complaints</h2>
+  <p class="sub">See how the borough ranking changes when the leading borough’s two most-reported addresses are excluded.</p>
+  <form id="noise-form">
+    <label for="noise-year">Year</label>
+    <input id="noise-year" name="year" type="number" min="{{min_year}}" max="{{max_year}}" value="{{year}}" required>
+    <button id="noise-go" type="submit">Investigate</button>
+  </form>
+  <div id="noise-status" role="status"></div>
+  <div id="noise-out"></div>
+</section>
 <script>
 const f = document.getElementById("f"), q = document.getElementById("q"),
       go = document.getElementById("go"), out = document.getElementById("out");
@@ -267,6 +316,88 @@ f.addEventListener("submit", async (ev) => {
   } catch (e) {
     out.replaceChildren(el("p", "Couldn't reach the server: " + e, "error"));
   } finally { go.disabled = false; }
+});
+
+const noiseForm = document.getElementById("noise-form"),
+      noiseGo = document.getElementById("noise-go"),
+      noiseStatus = document.getElementById("noise-status"),
+      noiseOut = document.getElementById("noise-out");
+
+function complaintChart(rows) {
+  const chart = el("table", null, "chart");
+  const head = el("tr");
+  for (const label of ["Borough", "Reported", "After exclusion"]) {
+    const th = el("th", label);
+    th.scope = "col";
+    head.append(th);
+  }
+  chart.createTHead().append(head);
+  const body = chart.createTBody();
+  const max = rows[0][1];
+  for (const [borough, reported, adjusted, , beforeRank, afterRank] of rows) {
+    const tr = body.insertRow();
+    const th = el("th", borough.toLowerCase());
+    th.scope = "row";
+    tr.append(th);
+    for (const [value, rank, cls] of [[reported, beforeRank, "reported"], [adjusted, afterRank, "adjusted"]]) {
+      const td = tr.insertCell();
+      const bar = el("meter", null, cls);
+      bar.max = max;
+      bar.value = value;
+      bar.setAttribute("aria-hidden", "true");
+      td.append(el("span", value.toLocaleString()), el("span", rank === null ? " · —" : " · #" + rank, "meta"), bar);
+    }
+  }
+  return chart;
+}
+
+noiseForm.addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const year = document.getElementById("noise-year").valueAsNumber;
+  noiseGo.disabled = true;
+  noiseOut.replaceChildren();
+  noiseStatus.replaceChildren(el("p", "Counting " + year + " reports…", "note"));
+  try {
+    const response = await fetch("/api/investigate-noise", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ year })
+    });
+    const report = await response.json();
+    if (!response.ok) {
+      noiseStatus.replaceChildren(el("p", report.error || "The investigation failed.", "error"));
+      return;
+    }
+    noiseStatus.replaceChildren(
+      el("h3", "311 noise complaints in " + report.year),
+      el("p", report.summary, "answer")
+    );
+    const rows = report.ranking.rows;
+    if (rows.length) {
+      noiseOut.append(complaintChart(rows));
+      const addresses = rows[0][3] || [];
+      if (addresses.length) {
+        const list = el("ul");
+        for (const site of addresses) {
+          list.append(el("li", site.address + " · " + site.complaints.toLocaleString() + " reports"));
+        }
+        noiseOut.append(el("h3", "Excluded addresses"), list);
+      }
+    }
+    noiseOut.append(el("p", report.date_note, "note"), el("p", report.method, "note"));
+    const source = el("a", "NYC 311 service requests");
+    source.href = report.source;
+    const provenance = el("p", null, "meta");
+    provenance.append(source);
+    if (report.loaded_at) provenance.append(" · Database loaded " + report.loaded_at);
+    noiseOut.append(provenance);
+    const evidence = el("details");
+    evidence.append(el("summary", "View SQL"), el("h3", "Ranking"), el("pre", report.ranking.sql),
+                    el("h3", "Date coverage"), el("pre", report.coverage_sql));
+    noiseOut.append(evidence);
+  } catch (e) {
+    noiseStatus.replaceChildren(el("p", "Couldn't reach the server: " + e, "error"));
+  } finally {
+    noiseGo.disabled = false;
+  }
 });
 </script>
 </body>

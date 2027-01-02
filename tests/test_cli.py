@@ -1,5 +1,7 @@
 import shutil
 
+import duckdb
+
 from nyc_data_agent.cli import main
 
 
@@ -40,3 +42,18 @@ def test_eval_run_and_report(db_path, tmp_path, capsys, fake_llm, monkeypatch):
     assert len(files) == 1
     assert main(["eval", "report", str(files[0])]) == 0
     assert "| llm:terra | agent | 0/2 |" in capsys.readouterr().out
+
+
+def test_noise_investigation_cli_omits_rank_when_no_reports_remain(tmp_path, capsys):
+    with duckdb.connect(str(tmp_path / "nyc.duckdb")) as con:
+        con.execute("""
+            CREATE TABLE service_requests AS
+            SELECT 'BRONX' AS borough, '1 MAIN ST' AS incident_address,
+                   'Noise' AS complaint_type, TIMESTAMP '2025-06-01' AS created_date
+        """)
+
+    assert main(["--data", str(tmp_path), "investigate-noise", "--year", "2025"]) == 0
+    output = capsys.readouterr().out
+    assert "Zero reports remained after the exclusion." in output
+    bronx_row = next(line for line in output.splitlines() if line.startswith("Bronx "))
+    assert bronx_row.split() == ["Bronx", "1", "(#1)", "0", "(—)"]

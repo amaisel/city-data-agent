@@ -6,6 +6,7 @@ import urllib.request
 import pytest
 
 from nyc_data_agent.agent import Agent
+from nyc_data_agent.db import QueryError
 from nyc_data_agent.models import ScriptedModel
 from nyc_data_agent.web import make_server
 
@@ -31,9 +32,9 @@ def serve(db):
         s.server_close()
 
 
-def post(url: str, body: bytes, **headers: str) -> tuple[int, dict]:
+def post(url: str, body: bytes, *, path: str = "/api/ask", **headers: str) -> tuple[int, dict]:
     headers = {"Content-Type": "application/json", **{k.replace("_", "-"): v for k, v in headers.items()}}
-    req = urllib.request.Request(url + "/api/ask", data=body, headers=headers)
+    req = urllib.request.Request(url + path, data=body, headers=headers)
     try:
         with urllib.request.urlopen(req) as r:
             return r.status, json.loads(r.read())
@@ -127,3 +128,47 @@ def test_page_is_not_served_under_an_unknown_name(serve):
     with pytest.raises(urllib.error.HTTPError) as e:
         urllib.request.urlopen(urllib.request.Request(url + "/", headers={"Host": "evil.example"}))
     assert e.value.code == 403
+
+
+def test_noise_investigation_through_web(serve):
+    url, model = serve([])
+    with urllib.request.urlopen(url + "/") as response:
+        assert "Investigate 311 noise complaints" in response.read().decode()
+    endpoint = "/api/investigate-noise"
+    status, report = post(url, b'{"year": 2025}', path=endpoint)
+    assert status == 200 and model.calls == []
+    assert report["year"] == 2025
+    assert report["ranking"]["rows"][0][:3] == ["BROOKLYN", 6, 0]
+    assert "Manhattan led after the exclusion" in report["summary"]
+    assert "2025-01-01" in report["ranking"]["sql"]
+    assert report["loaded_at"]
+    assert post(url, b'{"year": true}', path=endpoint)[0] == 400
+    assert post(url, b'{"year": 2025}', path=endpoint, Origin="https://elsewhere.example")[0] == 403
+
+
+def test_noise_investigation_returns_requested_year_and_no_rank_for_zero_remaining(serve):
+    url, _ = serve([])
+    endpoint = "/api/investigate-noise"
+    status, report = post(url, b'{"year": 2024}', path=endpoint)
+    assert status == 200
+    assert report["year"] == 2024
+    [(borough, reported, adjusted, _, before_rank, after_rank)] = report["ranking"]["rows"]
+    assert (borough, reported, adjusted, before_rank, after_rank) == ("MANHATTAN", 20, 0, 1, None)
+    assert "Zero reports remained" in report["summary"]
+
+
+@pytest.mark.parametrize("body", [b"{}", b'{"year": null}'])
+def test_noise_investigation_rejects_missing_or_null_year(serve, body):
+    url, _ = serve([])
+    status, payload = post(url, body, path="/api/investigate-noise")
+    assert status == 400 and "error" in payload
+
+
+def test_noise_investigation_returns_503_on_query_error(serve, monkeypatch):
+    def fail(db, year):
+        raise QueryError("database unavailable")
+
+    monkeypatch.setattr("nyc_data_agent.web.investigate_noise", fail)
+    url, _ = serve([])
+    status, payload = post(url, b'{"year": 2025}', path="/api/investigate-noise")
+    assert status == 503 and "database unavailable" in payload["error"]
