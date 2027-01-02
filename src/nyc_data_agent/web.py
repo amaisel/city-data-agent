@@ -26,7 +26,6 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from nyc_data_agent.agent import Agent, Result
-from nyc_data_agent.agent import Agent, Result
 from nyc_data_agent.consistency import check_single_number_answer
 from nyc_data_agent.db import QueryError, _fmt
 from nyc_data_agent.investigation import DEFAULT_YEAR, MAX_YEAR, MIN_YEAR, investigate_noise
