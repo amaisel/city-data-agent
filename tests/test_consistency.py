@@ -42,6 +42,7 @@ def test_mismatch_flags_and_reports_sql_value():
 
 @pytest.mark.parametrize("text, value", [
     ("There were 8,032 complaints.", 8032),
+    ("There were 8,032, right?", 8032),
     ("8032", 8032),
     ("The count is +8,032.", 8032),
     ("Net change was -42.", -42),
@@ -51,6 +52,8 @@ def test_mismatch_flags_and_reports_sql_value():
     ("The value is 0.1.", 0.1),
     ("The count is 0.", 0),
     ("The count is -0.0.", 0),
+    ("The count is 0.", decimal.Decimal("-0.00")),
+    ("The value is 0.0000001.", decimal.Decimal("1E-7")),
 ])
 def test_agreement_matches_ordinary_formatting(text, value):
     r = make_result(text, value)
@@ -91,8 +94,12 @@ def test_exact_decimal_and_large_int_avoid_float_false_positives():
     make_result("There were 2025 complaints.", dt.date(2025, 1, 1)),
     make_result("Value is 1.", float("nan")),
     make_result("Value is 1.", float("inf")),
+    make_result("Value is 1.", float("-inf")),
     make_result("Value is 1.", decimal.Decimal("NaN")),
+    make_result("Value is 1.", decimal.Decimal("sNaN")),
     make_result("Value is 1.", decimal.Decimal("Infinity")),
+    make_result(None, 8032),
+    make_result("There were 8,032 complaints.", 8032, rows=[]),
 ])
 def test_skips_ineligible_results(r):
     assert check_single_number_answer(r) is None
@@ -104,11 +111,27 @@ def test_skips_ineligible_results(r):
     "There were 13,274 complaints in 2025.",
     "About 1,000 trees (actually 950).",
     "Total cost was $13,274.",
+    "Total cost was $ 13,274.",
+    "Total cost was € 50.",
+    "Total cost was £ 50.",
+    "Total cost was ¥ 50.",
     "About 12.5% of requests.",
+    "About 1.2 million complaints.",
+    "About 5 thousand complaints.",
+    "About 12.5 percent of requests.",
+    "12 pct",
     "Scientific value 1e5.",
     "Malformed grouping 1,23.",
+    "1,234,56",
     "Multiple dots 1.2.3.",
     "Change is - 5.",
+    "Change is [- 5].",
+    "Change is {- 5}.",
+    "Change is: - 5.",
+    "Net change was \u221242.",
+    "Net change was \u2212 42.",
+    "Net change was \u201342.",
+    "Net change was \u2013 42.",
     "In Q2 there were 8,032.",
     "Ratio 1/2.",
     "Time 12:30.",

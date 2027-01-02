@@ -19,15 +19,25 @@ if TYPE_CHECKING:
 # - optional leading sign (+ or -)
 # - either properly comma-grouped integer (1,234 or 1,234,567) or ungrouped digits (13274)
 # - optional exact fractional part (.50)
-# Rejects tokens attached to letters, currency symbols, %, /, :, -, commas, or further decimal digits.
+# Rejects tokens attached to letters, currency symbols, %, /, :, -, Unicode minus/en-dash,
+# further comma-digit groups, or further decimal digits.
 _NUMBER_RE = re.compile(
-    r"(?<![\w.,$€£¥%+\-/:])"
+    r"(?<![\w.,$€£¥%+\-\u2212\u2013/:])"
     r"([+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)"
-    r"(?!(?:\.\d|\w|,|%|-|/|:))"
+    r"(?!(?:\.\d|\w|,\d|%|-|/|:))"
 )
 
-# A sign separated from the number by whitespace (e.g. "- 5") could invert meaning if ignored.
-_DETACHED_SIGN_RE = re.compile(r"(?:^|[\s(])[+-]\s+$")
+# A sign separated from the number by whitespace (e.g. "- 5", "[- 5]", ": - 5") could invert meaning.
+_DETACHED_SIGN_RE = re.compile(r"(?:^|[\s([{:])[+\-\u2212\u2013]\s+$")
+
+# A currency symbol separated by whitespace (e.g. "$ 13,274") is not a plain count.
+_DETACHED_CURRENCY_RE = re.compile(r"[$€£¥]\s+$")
+
+# A spelled-out scale or percent word after the number changes its magnitude or unit.
+_SCALE_OR_PERCENT_SUFFIX_RE = re.compile(
+    r"^\s+(?:thousand|million|billion|trillion|percent|pct|percentage)\b",
+    re.IGNORECASE,
+)
 
 
 @dataclass(frozen=True)
@@ -111,7 +121,11 @@ def _extract_single_number(text: str) -> tuple[str, decimal.Decimal] | None:
     # identifiers, dates, malformed grouping, or an unsupported format variant.
     if any(ch.isdigit() for ch in text[:start]) or any(ch.isdigit() for ch in text[end:]):
         return None
-    if _DETACHED_SIGN_RE.search(text[:start]):
+    if (
+        _DETACHED_SIGN_RE.search(text[:start])
+        or _DETACHED_CURRENCY_RE.search(text[:start])
+        or _SCALE_OR_PERCENT_SUFFIX_RE.search(text[end:])
+    ):
         return None
     raw = m.group(1)
     try:
