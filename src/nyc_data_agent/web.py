@@ -26,6 +26,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from nyc_data_agent.agent import Agent, Result
+from nyc_data_agent.consistency import check_single_number_answer
 from nyc_data_agent.db import QueryError, _fmt
 from nyc_data_agent.investigation import DEFAULT_YEAR, MAX_YEAR, MIN_YEAR, investigate_noise
 
@@ -45,9 +46,22 @@ EXAMPLES = (
 
 def result_json(r: Result) -> dict[str, Any]:
     """What the page needs from a result, with every value as JSON-safe text."""
+    check = check_single_number_answer(r)
+    is_mismatch = check is not None and check.status == "mismatch"
     out: dict[str, Any] = {
         "kind": r.kind,
-        "text": r.text,
+        "text": check.actual_value if is_mismatch else r.text,
+        "raw_text": r.text,
+        "answer_check": (
+            {
+                "status": check.status,
+                "claimed": check.claimed_text,
+                "actual": check.actual_value,
+                "message": check.message,
+            }
+            if check is not None
+            else None
+        ),
         "sql": r.sql,
         "sql_error": r.sql_error,
         "stopped": r.stopped,
@@ -241,6 +255,7 @@ _PAGE = """<!doctype html>
   th, td { border-bottom: 1px solid var(--line); padding: .3rem .75rem; text-align: left; }
   .meta, .note { color: var(--muted); font-size: .85rem; }
   .error { color: #b91c1c; }
+  .warning { color: #92400e; background: rgba(245,158,11,.12); border-left: 3px solid #d97706; padding: .5rem .75rem; border-radius: 4px; font-size: .9rem; margin: .5rem 0; }
   details { margin: .75rem 0; }
   .investigation { border-top: 1px solid var(--line); margin-top: 2rem; padding: 1rem 0; }
   .investigation h2 { font-size: 1.25rem; margin: 0 0 .3rem; }
@@ -297,6 +312,10 @@ f.addEventListener("submit", async (ev) => {
     const kinds = { answer: "Answer", clarify: "Needs more detail", decline: "Can't answer from this data", none: "No answer" };
     out.append(el("div", kinds[r.kind] || r.kind, "kind"));
     out.append(el("p", r.text || (r.stopped ? "The model stopped: " + r.stopped : ""), "answer"));
+    if (r.answer_check && r.answer_check.status === "mismatch") {
+      out.append(el("p", r.answer_check.message, "warning"));
+      out.append(el("p", "Raw model output: " + r.raw_text, "meta"));
+    }
     if (r.sql) { out.append(el("h3", "Query")); out.append(el("pre", r.sql)); }
     if (r.sql_error) out.append(el("p", "The query failed: " + r.sql_error, "error"));
     if (r.columns) {

@@ -130,6 +130,36 @@ def test_page_is_not_served_under_an_unknown_name(serve):
     assert e.value.code == 403
 
 
+def test_ask_flags_single_number_mismatch_in_web_response(serve):
+    sql = "SELECT 8032 AS n"
+    url, _ = serve([call("answer", kind="answer", text="There were 13,274 complaints.", sql=sql)])
+    status, r = post(url, json.dumps({"question": "How many complaints?"}).encode())
+    assert status == 200
+    assert r["text"] == "8,032"
+    assert r["raw_text"] == "There were 13,274 complaints."
+    assert r["answer_check"]["status"] == "mismatch"
+    assert r["answer_check"]["claimed"] == "13,274"
+    assert r["answer_check"]["actual"] == "8,032"
+    assert "13,274" in r["answer_check"]["message"] and "8,032" in r["answer_check"]["message"]
+
+
+def test_ask_keeps_display_on_agreement_and_safe_skip(serve):
+    sql = "SELECT 8032 AS n"
+    url, _ = serve([call("answer", kind="answer", text="There were 8,032 complaints.", sql=sql)])
+    status, r = post(url, json.dumps({"question": "How many complaints?"}).encode())
+    assert status == 200
+    assert r["text"] == "There were 8,032 complaints."
+    assert r["raw_text"] == "There were 8,032 complaints."
+    assert r["answer_check"]["status"] == "match"
+
+    url2, _ = serve([call("answer", kind="answer", text="There were 13,274 complaints in 2025.", sql=sql)])
+    status, r2 = post(url2, json.dumps({"question": "How many complaints in 2025?"}).encode())
+    assert status == 200
+    assert r2["text"] == "There were 13,274 complaints in 2025."
+    assert r2["raw_text"] == "There were 13,274 complaints in 2025."
+    assert r2["answer_check"] is None
+
+
 def test_noise_investigation_through_web(serve):
     url, model = serve([])
     with urllib.request.urlopen(url + "/") as response:

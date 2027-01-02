@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 from nyc_data_agent.agent import MODES, Agent, Result, Step
+from nyc_data_agent.consistency import check_single_number_answer
 from nyc_data_agent.db import Database, Limits, QueryError
 from nyc_data_agent.investigation import DEFAULT_YEAR, METHOD, SOURCE, investigate_noise
 from nyc_data_agent.models import DEFAULT_MLX_MODEL, load_model
@@ -152,7 +153,13 @@ def _print_result(r: Result) -> None:
         if r.text:
             print(r.text)
     else:
-        print(r.text or f"({r.kind})")
+        check = check_single_number_answer(r)
+        if check is not None and check.status == "mismatch":
+            print(check.actual_value)
+            print(f"\nWarning: {check.message}")
+            print(f"Raw model output: {r.text}")
+        else:
+            print(r.text or f"({r.kind})")
     if r.sql:
         print("\nSQL:\n" + r.sql)
         if r.rows is not None:
