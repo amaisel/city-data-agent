@@ -94,6 +94,92 @@ def test_investigation_omits_adjusted_rank_when_no_reports_remain(sparse_311_db)
     assert "Zero reports remained after the exclusion." in report.summary
 
 
+def test_investigation_breaks_baseline_ties_alphabetically_and_reports_adjusted_ties(tmp_path):
+    path = tmp_path / "nyc.duckdb"
+    with duckdb.connect(str(path)) as con:
+        con.execute("""
+            CREATE TABLE service_requests (
+                borough VARCHAR, incident_address VARCHAR, complaint_type VARCHAR, created_date TIMESTAMP
+            );
+            INSERT INTO service_requests VALUES
+                ('BRONX', '1 MAIN ST', 'Noise', '2025-01-01'),
+                ('BRONX', '2 MAIN ST', 'Noise', '2025-01-02'),
+                ('BRONX', NULL, 'Noise', '2025-01-03'),
+                ('BROOKLYN', '10 OAK ST', 'Noise', '2025-01-01'),
+                ('BROOKLYN', '10 OAK ST', 'Noise', '2025-01-02'),
+                ('BROOKLYN', '10 OAK ST', 'Noise', '2025-01-03'),
+                ('QUEENS', '5 ELM ST', 'Noise', '2025-01-01'),
+                ('MANHATTAN', '8 PINE ST', 'Noise', '2025-01-01');
+        """)
+    with Database(path) as db:
+        report = investigate_noise(db, 2025)
+    assert report.ranking.rows == [
+        (
+            "BRONX", 3, 1, [{"address": "1 MAIN ST", "complaints": 1}, {"address": "2 MAIN ST", "complaints": 1}],
+            1, 2,
+        ),
+        ("BROOKLYN", 3, 3, None, 1, 1),
+        ("MANHATTAN", 1, 1, None, 3, 2),
+        ("QUEENS", 1, 1, None, 3, 2),
+    ]
+    assert (
+        report.summary
+        == "Two addresses accounted for 2 of the Bronx's 3 reports (66.7%). "
+        "Bronx / Brooklyn tied for first. The check used the Bronx. "
+        "Brooklyn led after the exclusion."
+    )
+
+
+def test_investigation_handles_leading_borough_with_no_recorded_addresses(tmp_path):
+    path = tmp_path / "nyc.duckdb"
+    with duckdb.connect(str(path)) as con:
+        con.execute("""
+            CREATE TABLE service_requests (
+                borough VARCHAR, incident_address VARCHAR, complaint_type VARCHAR, created_date TIMESTAMP
+            );
+            INSERT INTO service_requests VALUES
+                ('BRONX', NULL, 'Noise', '2025-01-01'),
+                ('BRONX', '   ', 'Noise', '2025-01-02');
+        """)
+    with Database(path) as db:
+        report = investigate_noise(db, 2025)
+    assert report.summary == "Bronx led. The Bronx had no recorded addresses to exclude."
+
+
+def test_investigation_notes_tie_when_leading_borough_has_no_recorded_addresses(tmp_path):
+    path = tmp_path / "nyc.duckdb"
+    with duckdb.connect(str(path)) as con:
+        con.execute("""
+            CREATE TABLE service_requests (
+                borough VARCHAR, incident_address VARCHAR, complaint_type VARCHAR, created_date TIMESTAMP
+            );
+            INSERT INTO service_requests VALUES
+                ('BRONX', NULL, 'Noise', '2025-01-01'),
+                ('BROOKLYN', '10 OAK ST', 'Noise', '2025-01-01');
+        """)
+    with Database(path) as db:
+        report = investigate_noise(db, 2025)
+    assert (
+        report.summary
+        == "Bronx / Brooklyn tied for first. The check used the Bronx. "
+        "The Bronx had no recorded addresses to exclude."
+    )
+
+
+@pytest.mark.parametrize("year", [1999, 9999, True, 2025.5, "2025"])
+def test_investigate_noise_rejects_invalid_years(sparse_311_db, year):
+    with pytest.raises(ValueError, match="Enter a whole year"):
+        investigate_noise(sparse_311_db, year)
+
+
+def test_investigate_noise_accepts_string_loaded_at(sparse_311_db, monkeypatch):
+    monkeypatch.setattr(
+        sparse_311_db, "meta", lambda: {"service_requests": {"loaded_at": "2026-01-02 03:04:05"}}
+    )
+    report = investigate_noise(sparse_311_db, 2025)
+    assert report.loaded_at == "2026-01-02 03:04:05"
+
+
 def test_cli_investigation_prints_sql_and_rankings(db_path, capsys):
     assert main(["--data", str(db_path.parent), "investigate-noise", "--year", "2025"]) == 0
     output = capsys.readouterr().out

@@ -90,10 +90,13 @@ class NoiseInvestigation:
             return f"No noise complaints with a recognized borough were found for {self.year}."
         borough, reported, _, sites, _, _ = self.ranking.rows[0]
         baseline_leaders = _leaders(self.ranking.rows, 1)
-        if not sites:
-            return f"{baseline_leaders} led. {borough.title()} had no recorded addresses to exclude."
-        removed = sum(site["complaints"] for site in sites)
         name = "the Bronx" if borough == "BRONX" else borough.title()
+        tie = f" {baseline_leaders} tied for first. The check used {name}." if " / " in baseline_leaders else ""
+        if not sites:
+            subject = name[:1].upper() + name[1:]
+            lead = f"{baseline_leaders} tied for first. The check used {name}." if tie else f"{baseline_leaders} led."
+            return f"{lead} {subject} had no recorded addresses to exclude."
+        removed = sum(site["complaints"] for site in sites)
         addresses = "One address accounted" if len(sites) == 1 else "Two addresses accounted"
         result = f"{addresses} for {removed:,} of {name}'s {reported:,} reports ({removed / reported:.1%})."
         after = _leaders(self.ranking.rows, 2)
@@ -105,9 +108,6 @@ class NoiseInvestigation:
             change = f"{after} tied for first after the exclusion."
         else:
             change = f"{after} led after the exclusion."
-        tie = ""
-        if " / " in baseline_leaders:
-            tie = f" {baseline_leaders} tied for first. The check used {name}."
         return f"{result}{tie} {change}"
 
     def as_dict(self) -> dict[str, Any]:
@@ -139,4 +139,10 @@ def investigate_noise(db: Database, year: int) -> NoiseInvestigation:
     ranking = db.query(RANKING_SQL.format(start=start, end=end), row_limit=5)
     coverage = db.query(COVERAGE_SQL.format(start=start, end=end), row_limit=1)
     loaded = db.meta().get("service_requests", {}).get("loaded_at")
-    return NoiseInvestigation(year, ranking, coverage, loaded.isoformat(sep=" ") if loaded else None)
+    if isinstance(loaded, dt.datetime):
+        loaded_at = loaded.isoformat(sep=" ")
+    elif isinstance(loaded, dt.date):
+        loaded_at = loaded.isoformat()
+    else:
+        loaded_at = str(loaded) if loaded else None
+    return NoiseInvestigation(year, ranking, coverage, loaded_at)

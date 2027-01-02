@@ -44,7 +44,6 @@ def test_eval_run_and_report(db_path, tmp_path, capsys, fake_llm, monkeypatch):
     assert "| llm:terra | agent | 0/2 |" in capsys.readouterr().out
 
 
-
 def test_noise_investigation_cli_omits_rank_when_no_reports_remain(tmp_path, capsys):
     with duckdb.connect(str(tmp_path / "nyc.duckdb")) as con:
         con.execute("""
