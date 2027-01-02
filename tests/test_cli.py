@@ -40,3 +40,59 @@ def test_eval_run_and_report(db_path, tmp_path, capsys, fake_llm, monkeypatch):
     assert len(files) == 1
     assert main(["eval", "report", str(files[0])]) == 0
     assert "| llm:terra | agent | 0/2 |" in capsys.readouterr().out
+
+
+def test_ask_flags_single_number_mismatch_and_shows_sql_value(capsys):
+    from nyc_data_agent.agent import Result
+    from nyc_data_agent.cli import _print_result
+    from nyc_data_agent.db import QueryResult
+
+    r = Result(
+        question="How many?",
+        mode="agent",
+        model="scripted",
+        kind="answer",
+        text="There were 13,274 records.",
+        sql="SELECT 8032 AS n",
+        rows=QueryResult(columns=["n"], rows=[(8032,)], truncated=False, seconds=0.0),
+    )
+    _print_result(r)
+    out = capsys.readouterr().out
+    assert out.splitlines()[0] == "8,032"
+    assert "Warning: Mismatch: the model stated 13,274, but the SQL query returned 8,032." in out
+    assert "Raw model output: There were 13,274 records." in out
+    assert r.text == "There were 13,274 records."
+
+
+def test_ask_keeps_display_on_agreement_and_safe_skip(capsys):
+    from nyc_data_agent.agent import Result
+    from nyc_data_agent.cli import _print_result
+    from nyc_data_agent.db import QueryResult
+
+    match = Result(
+        question="How many?",
+        mode="agent",
+        model="scripted",
+        kind="answer",
+        text="There were 8,032 records.",
+        sql="SELECT 8032 AS n",
+        rows=QueryResult(columns=["n"], rows=[(8032,)], truncated=False, seconds=0.0),
+    )
+    _print_result(match)
+    out = capsys.readouterr().out
+    assert out.splitlines()[0] == "There were 8,032 records."
+    assert "Warning:" not in out
+
+    skipped = Result(
+        question="How many in 2025?",
+        mode="agent",
+        model="scripted",
+        kind="answer",
+        text="There were 13,274 records in 2025.",
+        sql="SELECT 8032 AS n",
+        rows=QueryResult(columns=["n"], rows=[(8032,)], truncated=False, seconds=0.0),
+    )
+    _print_result(skipped)
+    out = capsys.readouterr().out
+    assert out.splitlines()[0] == "There were 13,274 records in 2025."
+    assert "Warning:" not in out
