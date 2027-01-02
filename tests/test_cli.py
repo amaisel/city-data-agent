@@ -1,5 +1,7 @@
 import shutil
 
+import duckdb
+
 from nyc_data_agent.cli import main
 
 
@@ -96,3 +98,18 @@ def test_ask_keeps_display_on_agreement_and_safe_skip(capsys):
     out = capsys.readouterr().out
     assert out.splitlines()[0] == "There were 13,274 records in 2025."
     assert "Warning:" not in out
+
+
+def test_noise_investigation_cli_omits_rank_when_no_reports_remain(tmp_path, capsys):
+    with duckdb.connect(str(tmp_path / "nyc.duckdb")) as con:
+        con.execute("""
+            CREATE TABLE service_requests AS
+            SELECT 'BRONX' AS borough, '1 MAIN ST' AS incident_address,
+                   'Noise' AS complaint_type, TIMESTAMP '2025-06-01' AS created_date
+        """)
+
+    assert main(["--data", str(tmp_path), "investigate-noise", "--year", "2025"]) == 0
+    output = capsys.readouterr().out
+    assert "Zero reports remained after the exclusion." in output
+    bronx_row = next(line for line in output.splitlines() if line.startswith("Bronx "))
+    assert bronx_row.split() == ["Bronx", "1", "(#1)", "0", "(—)"]
